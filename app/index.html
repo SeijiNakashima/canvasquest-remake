@@ -3739,8 +3739,144 @@ function tile16(kind, key, X, Y) {
   }
   g.drawImage(c, X, Y);
 }
+// ------------------------------------------------------------
+// フィールドと まちの タイル（リメイク 2026/12）。16×16 を 2ばいで かく
+// obj: 1 は「もの」（したに じめんを かき、くろい りんかくを つける）。0 は じめん
+// ------------------------------------------------------------
+var TP = {
+  G: "#4aa040", g: "#6cc050", d: "#2f7a30", l: "#9ad860",            // くさ
+  T: "#1e6a2a", F: "#2e8a36", f: "#58b848", t: "#6a4020",            // き
+  M: "#9a7a52", m: "#6a5034", n: "#c8a878", N: "#f4f4ff", z: "#b8c0e0",   // やま・ゆき
+  W: "#2a5ad0", w: "#3a72e0", v: "#8ad0ff", b: "#1e44a8",            // みず
+  S: "#e8d090", s: "#c8b070", a: "#f6e4b0",                          // すな・いしだたみ
+  B: "#b07838", k: "#6a4020", j: "#d09858",                          // き（いた）
+  R: "#c83a2a", r: "#8a2418", H: "#f0e8d8", h: "#c8b898", D: "#4a2a14", Y: "#ffd040",   // いえ
+  P: "#a8a8b8", p: "#6a6a80", q: "#d8d8e8", E: "#18101c", C: "#60d8f0", c: "#2088b0",   // いし・ガラス
+  U: "#c8a070", u: "#a88050", i: "#dcb888",                          // まちの つち
+  L: "#b05040", x: "#803428", O: "#d8c0a0",                          // れんが
+  o: "#ffffff", e: "#e86090"                                         // はな
+};
+var NT_GRASS = ["GGGGGGGGGGGGGGGG", "GGGGGGGGGGgGGGGG", "GGgGGGGGGgdgGGGG", "GgdgGGGGGGGGGGGG", "GGGGGGGGGGGGGGGG", "GGGGGGGlGGGGGGGG", "GGGGGGGGGGGGGgGG", "GGGGGGGGGGGGgdgG",
+  "GgGGGGGGGGGGGGGG", "gdgGGGGgGGGGGGGG", "GGGGGGgdgGGGGGGG", "GGGGGGGGGGGGGGGG", "GGGGGGGGGGGGGlGG", "GGGlGGGGGGGGGGGG", "GGGGGGGGGGgGGGGG", "GGGGGGGGGgdgGGGG"];
+var NT_WATER = ["WWWWWWWWWWWWWWWW", "WWwwWWWWWWWWWWWW", "WWWWvwWWWWWWWWWW", "WWWWWWWWWWWWWWWW", "WWWWWWWWWWwwWWWW", "WWWWWWWWWWWWvwWW", "WWWWWWWWWWWWWWWW", "WbWWWWWWWWWWWWWW",
+  "WWWWWWwwWWWWWWWW", "WWWWWWWWvwWWWWWW", "WWWWWWWWWWWWWWWW", "WWWWWWWWWWWWWWbW", "WwwWWWWWWWWWWWWW", "WWWvwWWWWWWwwWWW", "WWWWWWWWWWWWWvwW", "WWWWWWWWWWWWWWWW"];
+var NT_BRIDGE = ["WWWWWWWWWWWWWWWW", "WWwwWWWWWWWwwWWW", "kkkkkkkkkkkkkkkk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk",
+  "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "kkkkkkkkkkkkkkkk", "WWWWWWWwwWWWWWWW", "WWWWWWWWWWWWWWWW"];
+var NT_MOUNT = ["................", ".......NN.......", "......NNzN......", ".....NNNzzn.....", ".....nNNzMM.....", "....nnnMMMMm....", "....nnMMMMMm....", "...nnnMMMMMmm...",
+  "...nnMMMMMMMm...", "..nnnMMMMmMMmm..", "..nnMMMMMmmMMm..", ".nnnMMMMMMmMMmm.", ".nnMMMMMMMMMMmm.", "nnnMMMMMMMMMMMmm", "nnMMMMMMMMMMMMmm", "nnMMMMMMMMMMMMmm"];
+var NT_CAVE = NT_MOUNT.map(function (r, j) { return j >= 9 && j <= 15 ? r.substring(0, 5) + (j == 9 ? ".EEEE." : "EEEEEE").replace(/\./g, r.charAt(5)) + r.substring(11) : r; });
+var NT_TREE = ["......ffff......", "....ffFFFFff....", "...fFFFFFFFFf...", "..fFFfFFFFFFFT..", "..fFFFFFFFFFFT..", ".fFFFFFFFFfFFTT.", ".fFFFFFFFFFFFTT.", ".FFFFfFFFFFFTTT.",
+  ".TFFFFFFFFFTTTT.", "..TTFFFFFTTTTT..", "...TTTTTTTTTT...", ".....TTttTT.....", ".......tt.......", ".......tt.......", "......tttt......", "................"];
+function ntSign(icon) {   // かんばん（6ぎょうの え）
+  return ["................", ".jjjjjjjjjjjjjj.", ".jBBBBBBBBBBBBk."].concat(icon, [".jBBBBBBBBBBBBk.", ".kkkkkkkkkkkkkk.", ".......tt.......", ".......tt.......", ".......tt.......", "......tttt......", "................"]);
+}
+var NT = {
+  field: {
+    ".": { P: NT_GRASS }, w0: { P: NT_WATER }, w1: { P: NT_WATER.map(function (r) { return r.substring(4) + r.substring(0, 4); }) }, bridge: { P: NT_BRIDGE },
+    s: { P: ["SSSSSSSSSSSSSSSS", "SSSsSSSSSSSSaSSS", "SSSSSSSSSSSSSSSS", "SSSSSSSaSSSSSSSS", "SaSSSSSSSSSSSsSS", "SSSSSSSSSSSSSSSS", "SSSSSSSSSsSSSSSS", "SSSSSSSSSSSSSSSS",
+      "SSSsSSSSSSSSSSaS", "SSSSSSSSSSSSSSSS", "SSSSSSSaSSSSSSSS", "SSSSSSSSSSSSSSSS", "SaSSSSSSSSSSsSSS", "SSSSSSSSSSSSSSSS", "SSSSSSsSSSSSSSSS", "SSSSSSSSSSSSSSSS"] },
+    f: { obj: 1, P: ["................", "....ffff........", "..ffFFFFff......", ".fFFFFFFFFT.....", ".fFFfFFFFFT.fff.", "fFFFFFFFFFTfFFFf", "fFFFFFFFFTTFFFFF", ".TFFFFFFTTFFFFFT",
+      ".TTFFFFTTTFFFFTT", "..TTTTTT.TFFFTT.", "....tt....TTTT..", "....tt.....tt...", "...ttt.....tt...", "..........ttt...", "................", "................"] },
+    m: { obj: 1, P: NT_MOUNT }, K: { obj: 1, P: NT_CAVE }, X: { obj: 1, P: NT_CAVE },
+    A: { obj: 1, P: ["................", ".....RRRR.......", "....RRRRRR......", "...RRRRRRRR.....", "..RRRRRRRRRR....", ".rrrrrrrrrrrr...", "..HHHHHHHHHH....", "..HYYHHHHYYH.RR.",
+      "..HYYHHHHYYHRRRR", "..HHHHHHHHHrrrrr", "..hHHHDDHHHhHHHH", "..hHHHDDHHHhHYYH", "..hhhhDDhhhhHHHH", "...........hhDhh", "................", "................"] },
+    F: { obj: 1, P: ["......C.........", "......C.........", ".....CCC........", ".....CvC........", ".....CCc...C....", ".....CvC..CCC...", ".....CCc..CvC...", "..C..CvC..CCc...",
+      ".CCC.CCc..CvC...", ".CvC.CvC..CCc...", ".CCc.CCc..CvC...", ".CvCPPPPPPCCcP..", "PPPPPPPPPPPPPPP.", "pppppppppppppppp", "................", "................"] },
+    T: { obj: 1, P: ["......P.PP.P....", "......PPPPPP....", "......qPPPPp....", "......qPEPPp....", "......qPPPPp....", "......qPPPPp....", "......qPPEPp....", ".....qqPPPPpp...",
+      ".....qPPPPPPp...", ".....qPPEPPPp...", ".....qPPPPPPp...", "....qqPPPPPPpp..", "....qPPPEEPPPp..", "....qPPPEEPPPp..", "....pppppppppp..", "................"] },
+    R: { obj: 1, P: [".......YY.......", "......YYYY......", "...pppppppppp...", "..pqqqqqqqqqqp..", "...PPPPPPPPPP...", "...PqPPPPPPqP...", "...PqPPEEPPqP...", "...PqPEEEEPqP...",
+      "...PqPEEEEPqP...", "...PqPEEEEPqP...", "..pppppppppppp..", ".pqqqqqqqqqqqqp.", ".pppppppppppppp.", "................", "................", "................"] },
+    S: { obj: 1, P: ["................", "......qqqq......", ".....qPPPPp.....", ".....qPYYPp.....", ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....",
+      ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....", "....qqPPPPpp....", "...qqqqqqqqpp...", "...pppppppppp...", "................", "................"] }
+  },
+  town: {
+    ".": { P: ["UUUUUUUUUUUUUUUU", "UUUUUUUUUUiUUUUU", "UUuUUUUUUUUUUUUU", "UUUUUUUUUUUUUUUU", "UUUUUUiUUUUUUuUU", "UUUUUUUUUUUUUUUU", "UuUUUUUUUUUUUUUU", "UUUUUUUUUuUUUUUU",
+      "UUUUUUUUUUUUUUiU", "UUUiUUUUUUUUUUUU", "UUUUUUUUUUUUUUUU", "UUUUUUUUuUUUUUUU", "UUUUUUUUUUUUUUUU", "UiUUUUUUUUUUUuUU", "UUUUUuUUUUUUUUUU", "UUUUUUUUUUUUUUUU"] },
+    r: { P: ["saaaaSSsaaaaaSSs", "saSSSSSssaSSSSSs", "sSSSSSSssSSSSSSs", "sSSSSSsssSSSSSss", "ssssssssssssssss", "aaaSSsaaaaaaSSsa", "aSSSSssaSSSSSSss", "SSSSSssSSSSSSSsS",
+      "SSSSsssSSSSSSssS", "ssssssssssssssss", "saaaaSSsaaaaaSSs", "saSSSSSssaSSSSSs", "sSSSSSSssSSSSSSs", "sSSSSSsssSSSSSss", "ssssssssssssssss", "aaaSSsaaaaaaSSsa"] },
+    "#": { P: ["OOOOOOOOOOOOOOOO", "LLLLLLLOLLLLLLLL", "LLLLLLLOLLLLLLLL", "xxxxxxxOxxxxxxxx", "OOOOOOOOOOOOOOOO", "LLLOLLLLLLLOLLLL", "LLLOLLLLLLLOLLLL", "xxxOxxxxxxxOxxxx",
+      "OOOOOOOOOOOOOOOO", "LLLLLLLOLLLLLLLL", "LLLLLLLOLLLLLLLL", "xxxxxxxOxxxxxxxx", "OOOOOOOOOOOOOOOO", "LLLOLLLLLLLOLLLL", "LLLOLLLLLLLOLLLL", "xxxOxxxxxxxOxxxx"] },
+    d: { P: ["OOOOOOOOOOOOOOOO", "LLLLxDDDDDDxLLLL", "LLLxDkkkkkkDxLLL", "xxxDkBBBBBBkDxxx", "OOODkBkBBkBkDOOO", "LLLDkBkBBkBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkBkBBkBkDxxx",
+      "OOODkBkBBkBkDOOO", "LLLDkBkBBYBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkBkBBkBkDxxx", "OOODkBkBBkBkDOOO", "LLLDkBkBBkBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkkkkkkkkDxxx"] },
+    _: { P: ["jjjjjjjjjjjjjjjj", "BBBBBBBBBBBkBBBB", "BBBBBBBBBBBkBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBkBBBBBBBBBBB", "BBBBkBBBBBBBBBBB", "kkkkkkkkkkkkkkkk",
+      "jjjjjjjjjjjjjjjj", "BBBBBBBkBBBBBBBB", "BBBBBBBkBBBBBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBkBB", "BBBBBBBBBBBBBkBB", "kkkkkkkkkkkkkkkk"] },
+    c: { P: ["jjjjjjjjjjjjjjjj", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBBBB", "kkkkkkkkkkkkkkkk", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB",
+      "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBBBB"] },
+    Q: { P: ["pppppppppppppppp", "pqqqqqqqqqqqqqqp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPYYPPPPPpp", "pqPPPPYYYYPPPPpp",
+      "pqPPPPYYYYPPPPpp", "pqPPPPPYYPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pppppppppppppppp", "pppppppppppppppp"] },
+    f: { P: ["GGGGGGGGGGGGGGGG", "GGeGGGGGGGGYGGGG", "GeYeGGGGGGYoYGGG", "GGeGGGdGGGGYGGGG", "GGdGGGGGGGGdGGGG", "GGGGGGGGeGGGGGGG", "GGGGGGGeoeGGGGGG", "GYGGGGGGeGGGGGeG",
+      "YoYGGGGGdGGGGeYe", "GYGGGGGGGGGGGGeG", "GdGGGGYGGGGGGGdG", "GGGGGYoYGGGGGGGG", "GGGGGGYGGGeGGGGG", "GGeGGGdGGeoeGGGG", "GeYeGGGGGGeGGGGG", "GGeGGGGGGGdGGGGG"] },
+    w0: null, w1: null, bridge: null,   // フィールドと おなじ え（したで いれる）
+    t: { obj: 1, P: NT_TREE },
+    h: { obj: 1, P: ["................", "..ffffffffffff..", ".fFFFfFFFFfFFFF.", ".fFfFFFFfFFFFfT.", ".FFFFFfFFFFFFFT.", ".FFfFFFFFFfFFFT.", ".FFFFFFFfFFFFTT.", ".FfFFFFFFFFfFFT.",
+      ".FFFFfFFFFFFFFT.", ".FFFFFFFFfFFFTT.", ".FFfFFFFFFFFFFT.", ".FFFFFFfFFFFFTT.", ".TFFFFFFFFFFTTT.", ".TTTTTTTTTTTTTT.", "................", "................"] },
+    o: { obj: 1, P: ["..kkkkkkkkkkkk..", ".kBBBBBBBBBBBBk.", "kBBBBBBBBBBBBBBk", "..k..........k..", "..k....kk....k..", "..k....kk....k..", "..k...BBBB...k..", ".qqqqqqqqqqqqqq.",
+      "qPPPPPPPPPPPPPPq", "qPbbbbbbbbbbbbPp", "qPbWWWWwWWWWbbPp", "qPbbbbbbbbbbbbPp", "pPPPPPPPPPPPPPPp", "pPpPPpPPpPPpPPPp", ".pppppppppppppp.", "................"] },
+    k: { obj: 1, P: ["................", "..jjjjjjjjjjjj..", "..jBBBBBBBBBBk..", "..jBkBBBBBBkBk..", "..jBBkBBBBkBBk..", "..jBBBkBBkBBBk..", "..jBBBBkkBBBBk..", "..jBBBBkkBBBBk..",
+      "..jBBBkBBkBBBk..", "..jBBkBBBBkBBk..", "..jBkBBBBBBkBk..", "..jBBBBBBBBBBk..", "..kkkkkkkkkkkk..", "................", "................", "................"] },
+    I: { obj: 1, P: ntSign([".jBBBBBBBBBBBBk.", ".jBEBBBBBBBBBBk.", ".jBEooRRRRRRBBk.", ".jBEEEEEEEEEEBk.", ".jBEBBBBBBBBEBk.", ".jBBBBBBBBBBBBk."]) },
+    W: { obj: 1, P: ntSign([".jBBBBBBBBBBqBk.", ".jBBBBBBBBBqBBk.", ".jBBBBBBBBqBBBk.", ".jBBBYBBBqBBBBk.", ".jBBBBYYqBBBBBk.", ".jBBBEYYBBBBBBk."]) },
+    G: { obj: 1, P: ntSign([".jBBBBPPPPBBBBk.", ".jBBBPqqqqPBBBk.", ".jBBBPqRRqPBBBk.", ".jBBBPqRRqPBBBk.", ".jBBBBPqqPBBBBk.", ".jBBBBBPPBBBBBk."]) }
+  }
+};
+NT.town.w0 = NT.field.w0; NT.town.w1 = NT.field.w1; NT.town.bridge = NT.field.bridge;
+NT.field.B = NT.field.C = NT.field.P = NT.field.A;   // まちの しるしは みな おなじ え
+var ntCache = {};
+function ntPaint(cg, P) {
+  for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) { var c = P[j].charAt(i); if (c == "." || !TP[c]) continue; cg.fillStyle = TP[c]; cg.fillRect(i * 2, j * 2, 2, 2); }
+}
+function ntTile(kind, key, X, Y) {
+  var ck = kind + ":" + key, c = ntCache[ck];
+  if (!c) {
+    var e = NT[kind][key];
+    c = document.createElement("canvas"); c.width = 32; c.height = 32;
+    var cg = c.getContext("2d");
+    if (e.obj) {
+      ntPaint(cg, NT[kind]["."].P);
+      var P = e.P, at = function (i, j) { return (i < 0 || j < 0 || i >= 16 || j >= 16) ? "." : P[j].charAt(i); };
+      cg.fillStyle = "rgba(16,12,8,0.85)";   // くろい りんかく
+      for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) {
+        if (at(i, j) != ".") continue;
+        if (at(i - 1, j) != "." || at(i + 1, j) != "." || at(i, j - 1) != "." || at(i, j + 1) != ".") cg.fillRect(i * 2, j * 2, 2, 2);
+      }
+    }
+    ntPaint(cg, e.P);
+    ntCache[ck] = c;
+  }
+  g.drawImage(c, X, Y);
+}
+// みずの ふち（りくに となりあう がわに なみうちぎわを かく）
+function drawShore(mx, my, X, Y) {
+  var dd = [[0, -1], [0, 1], [-1, 0], [1, 0]], wv = (frame >> 4) & 1;
+  for (var k = 0; k < 4; k++) {
+    var n = tile(mx + dd[k][0], my + dd[k][1]);
+    if (n == "w" || n == "~" || n == "b" || n == "=") continue;
+    var bx = dd[k][0] == 1 ? X + 26 : X, by = dd[k][1] == 1 ? Y + 26 : Y, bw = dd[k][0] ? 6 : 32, bh = dd[k][1] ? 6 : 32;
+    g.fillStyle = "rgba(140,210,255,0.55)"; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = "#e8f8ff";
+    for (var s = 0; s < 32; s += 8) {
+      var o = (s + wv * 4) % 32;
+      if (dd[k][0]) g.fillRect(dd[k][0] == 1 ? X + 28 : X + 2, Y + o, 2, 4); else g.fillRect(X + o, dd[k][1] == 1 ? Y + 28 : Y + 2, 4, 2);
+    }
+  }
+}
 function drawTile(t, X, Y, kind) {
   var wv = (frame >> 4) & 1;
+  // リメイクの タイル（フィールド・まち）。ネオンの まち（カジノ）は き・みず・はし だけ
+  if (NT[kind]) {
+    var nk = t;
+    if (t == "w" || t == "~") nk = wv ? "w1" : "w0";
+    if (t == "=" || (t == "b" && kind == "field")) nk = "bridge";
+    if (t == "x" && kind == "town") nk = ".";
+    var neonT = kind == "town" && MAPS[area].theme == "neon";
+    if (kind == "town" && (t == "l" || t == "b") && !neonT) {   // ランプ と たきびは まえの えを つちの うえに
+      ntTile(kind, ".", X, Y);
+      if (t == "l") pix(X, Y, LAMP8, { X: "#444", L: wv ? "#fe8" : "#fc3", h: "#fff" }, 4);
+      else pix(X, Y + (((frame >> 3) & 1) ? 1 : 0), FIRE8, { X: "#642", F: (frame >> 2) & 1 ? "#f80" : "#fc3", f: "#ff6" }, 4);
+      return;
+    }
+    if (NT[kind][nk] && (!neonT || t == "t" || t == "~" || t == "=")) { ntTile(kind, nk, X, Y); return; }
+  }
   // 2021/01 ver2.4 8×8 の ドットえが ある タイルは それで かく。ネオンの まちは ふるいまま。2021/02 から 16×16（tile16）
   var kind8 = kind == "field" || kind == "town" || kind == "cave" || kind == "shrine" ? kind : "tower";
   var set8 = TILE8[kind8];
@@ -3935,7 +4071,9 @@ function draw() {
       for (var x = 0; x < 16; x++) {
         var mx = x + camX, my = y + camY;
         if (mx < 0 || my < 0 || mx >= W || my >= H) continue;
-        drawTile(rows[my].charAt(mx), x * 32, y * 32, kind);
+        var tch = rows[my].charAt(mx);
+        drawTile(tch, x * 32, y * 32, kind);
+        if ((tch == "w" && kind == "field") || (tch == "~" && kind == "town" && MAPS[area].theme != "neon")) drawShore(mx, my, x * 32, y * 32);   // リメイク: なみうちぎわ
       }
     }
     if (tmap && area == "field") { var tmx = (tmap.x - camX) * 32, tmy = (tmap.y - camY) * 32; g.fillStyle = "#e33"; g.fillRect(tmx + 8, tmy + 14, 16, 4); g.fillRect(tmx + 14, tmy + 8, 4, 16); }   // ×じるし（2021/09）
