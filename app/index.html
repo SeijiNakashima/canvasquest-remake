@@ -3748,20 +3748,34 @@ function draw() {
   g.textBaseline = "top";
 
   if (mode == "title") {
+    // リメイク（2026/12）: よぞらの はいけい・きんいろの タイトル・ウィンドウの メニュー
+    var tsky = g.createLinearGradient(0, 0, 0, 480);
+    tsky.addColorStop(0, "#02031a"); tsky.addColorStop(0.6, "#1a2470"); tsky.addColorStop(1, "#3a2a5a");
+    g.fillStyle = tsky; g.fillRect(0, 0, 512, 480);
+    for (var st = 0; st < 60; st++) {   // ほし（ゆっくり またたく）
+      var sx = (st * 137) % 512, sy = (st * 71) % 300;
+      g.fillStyle = ((frame >> 3) + st) % 7 == 0 ? "#fff" : "#8890c8"; g.fillRect(sx, sy, st % 5 == 0 ? 2 : 1, st % 5 == 0 ? 2 : 1);
+    }
+    g.fillStyle = "#0a0c28";   // とおくの やまと とう の かげ
+    g.beginPath(); g.moveTo(0, 480); g.lineTo(0, 400); g.lineTo(90, 350); g.lineTo(170, 392); g.lineTo(260, 340); g.lineTo(350, 388); g.lineTo(430, 356); g.lineTo(512, 394); g.lineTo(512, 480); g.fill();
+    g.fillRect(392, 270, 22, 100); g.fillRect(386, 262, 34, 12); g.fillStyle = "#ffd24a"; g.fillRect(400, 290, 6, 8);
     // CanvasEdge のロゴ（せいしきロゴは くろなので しろい だいに のせる）
     g.fillStyle = "#fff";
-    g.fillRect(76, 56, 360, 76);
-    if (LOGO.complete && LOGO.naturalWidth > 0) g.drawImage(LOGO, 96, 74, 320, 40);
-    g.fillStyle = "#fc0";
+    g.fillRect(76, 40, 360, 76);
+    if (LOGO.complete && LOGO.naturalWidth > 0) g.drawImage(LOGO, 96, 58, 320, 40);
     g.font = "bold 44px " + UIFONT;
-    g.fillText("キャンバスクエスト", 58, 160);
+    g.fillStyle = "#180c00"; for (var ox = -3; ox <= 3; ox += 3) for (var oy = -3; oy <= 3; oy += 3) g.fillText("キャンバスクエスト", 58 + ox, 150 + oy);
+    var tgold = g.createLinearGradient(0, 150, 0, 194);
+    tgold.addColorStop(0, "#fff6b0"); tgold.addColorStop(0.5, "#ffc830"); tgold.addColorStop(1, "#c87010");
+    g.fillStyle = tgold; g.fillText("キャンバスクエスト", 58, 150);
+    box(176, 250, 160, 132);
     g.font = "bold 18px " + UIFONT;
-    g.fillStyle = "#fff";
-    g.fillText((sel == 0 ? "▶ " : "　") + "はじめから", 190, 280);
-    g.fillText((sel == 1 ? "▶ " : "　") + "つづきから", 190, 314);
-    g.fillText((sel == 2 ? "▶ " : "　") + "せつめいしょ", 190, 348);
-    g.fillStyle = "#888";
-    g.fillText("ver3.2", 226, 420);
+    g.fillStyle = "#ffffff";
+    g.fillText((sel == 0 ? "▶ " : "　") + "はじめから", 194, 270);
+    g.fillText((sel == 1 ? "▶ " : "　") + "つづきから", 194, 304);
+    g.fillText((sel == 2 ? "▶ " : "　") + "せつめいしょ", 194, 338);
+    g.fillStyle = "#a0a8d8";
+    g.fillText("ver3.2 リメイク", 194, 440);
   }
 
   if (mode == "slotsel") {   // きろくの わく（2021/09）
