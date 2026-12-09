@@ -3897,6 +3897,162 @@ function ntTile(kind, key, X, Y) {
   }
   g.drawImage(c, X, Y);
 }
+// せんとうの はいけい（リメイク）: 304×214。ひると よるで べつの え。うごかない ところは 1かい かいて おぼえる
+var bbCache = {};
+function bbRand(seed) { var s = seed; return function () { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
+function bbBands(cg, y0, y1, cols) { for (var i = 0; i < cols.length; i++) { var a = y0 + Math.floor((y1 - y0) * i / cols.length), b = y0 + Math.floor((y1 - y0) * (i + 1) / cols.length); cg.fillStyle = cols[i]; cg.fillRect(0, a, 304, b - a); } }
+var BB_SKY_DAY = ["#3a78e0", "#4a88e8", "#5a98f0", "#70aaf4", "#88bcf6", "#a4d0f8", "#c4e2fa"];
+var BB_SKY_NIGHT = ["#060a24", "#0a1030", "#0e163c", "#141e4a", "#1a2858", "#223466", "#2a3e70"];
+function bbSky(cg, y1, night, R) {
+  bbBands(cg, 0, y1, night ? BB_SKY_NIGHT : BB_SKY_DAY);
+  if (night) {
+    for (var s = 0; s < 40; s++) { cg.fillStyle = s % 4 ? "#8890c8" : "#ffffff"; cg.fillRect(Math.floor(R() * 152) * 2, Math.floor(R() * y1 / 2 * 0.8) * 2, 2, 2); }
+    cg.fillStyle = "#f4ecc0"; cg.beginPath(); cg.arc(252, 30, 12, 0, 7); cg.fill();
+    cg.fillStyle = "#d8cc98"; cg.fillRect(246, 26, 4, 4); cg.fillRect(254, 34, 4, 2);
+  }
+}
+function battleBgCanvas(kind, night) {
+  var c = document.createElement("canvas"); c.width = 304; c.height = 214;
+  var cg = c.getContext("2d"), R = bbRand(kind.length * 97 + 7), x, y, i;
+  var dk = function (col) { return night ? colMul(col, 0.45) : col; };
+  if (kind == "town") {
+    bbSky(cg, 100, night, R);
+    var hx = -10;
+    while (hx < 304) {   // いえの ならび
+      var hw = 46 + Math.floor(R() * 4) * 8, top = 56 + Math.floor(R() * 3) * 8;
+      cg.fillStyle = dk("#e8dcc0"); cg.fillRect(hx, top + 16, hw, 140 - top - 16);
+      cg.fillStyle = dk("#c8b898"); cg.fillRect(hx + hw - 6, top + 16, 6, 140 - top - 16);
+      cg.fillStyle = dk("#b83a2a");
+      for (y = 0; y < 18; y += 2) cg.fillRect(hx - 4 + y / 2, top + 16 - y, hw + 8 - y, 2);
+      cg.fillStyle = dk("#8a2418"); cg.fillRect(hx - 4, top + 16, hw + 8, 2);
+      for (var wx = hx + 8; wx < hx + hw - 14; wx += 18) { cg.fillStyle = night ? "#ffd060" : "#4a6aa0"; cg.fillRect(wx, top + 26, 8, 10); cg.fillStyle = dk("#5a3418"); cg.fillRect(wx - 2, top + 36, 12, 2); }
+      cg.fillStyle = dk("#5a3418"); cg.fillRect(hx + (hw >> 1) - 6, 118, 12, 22);
+      hx += hw + 6;
+    }
+    var gy = 140, gh = 4;
+    while (gy < 214) { cg.fillStyle = dk(((gy >> 2) & 1) ? "#c8b080" : "#bca474"); cg.fillRect(0, gy, 304, gh); cg.fillStyle = dk("#a08860");
+      for (x = (gy * 7) % 24; x < 304; x += 24 + gh * 2) cg.fillRect(x, gy, 2, gh); cg.fillRect(0, gy + gh - 2, 304, 2); gy += gh; gh += 2; }
+  } else if (kind == "cave") {
+    bbBands(cg, 0, 214, ["#120c0a", "#1a1410", "#221a14", "#2a2018", "#221a14"]);
+    for (i = 0; i < 30; i++) { cg.fillStyle = R() < 0.5 ? "#3a2c20" : "#2e2218"; var rw = 8 + Math.floor(R() * 10) * 2; cg.fillRect(Math.floor(R() * 150) * 2, Math.floor(R() * 70) * 2 + 20, rw, rw >> 1); }
+    for (i = 0; i < 9; i++) {   // つらら いし
+      var sx = Math.floor(R() * 140) * 2, sw = 10 + Math.floor(R() * 8) * 2, sl = 20 + Math.floor(R() * 20) * 2;
+      for (y = 0; y < sl; y += 2) { var ww = Math.max(2, Math.round(sw * (1 - y / sl) / 2) * 2); cg.fillStyle = "#3a2c22"; cg.fillRect(sx + (sw - ww) / 2, y, ww, 2); cg.fillStyle = "#5a4430"; cg.fillRect(sx + (sw - ww) / 2, y, 2, 2); }
+    }
+    bbBands(cg, 160, 214, ["#2a2018", "#33281e", "#3c3024"]);
+    for (i = 0; i < 14; i++) { cg.fillStyle = "#4a3a2a"; var bx = Math.floor(R() * 150) * 2, by = 164 + Math.floor(R() * 22) * 2; cg.fillRect(bx, by, 10, 6); cg.fillStyle = "#5e4a34"; cg.fillRect(bx, by, 10, 2); }
+  } else if (kind == "shrine") {
+    bbBands(cg, 0, 150, ["#16122a", "#1c1834", "#221e3e", "#2a2448", "#302a52"]);
+    var cols3 = [[16, 46], [258, 46], [84, 28], [192, 28]];
+    for (i = 0; i < 4; i++) {   // はしら
+      var px0 = cols3[i][0], pw = cols3[i][1], ptop = i < 2 ? 0 : 24, pbot = i < 2 ? 170 : 150;
+      cg.fillStyle = "#8a88a8"; cg.fillRect(px0, ptop, pw, pbot - ptop);
+      cg.fillStyle = "#b8b8d0"; cg.fillRect(px0 + 4, ptop, 4, pbot - ptop);
+      cg.fillStyle = "#5a5878"; cg.fillRect(px0 + pw - 8, ptop, 8, pbot - ptop);
+      for (y = ptop + 14; y < pbot - 10; y += 20) { cg.fillStyle = "#6e6c8c"; cg.fillRect(px0, y, pw, 2); }
+      cg.fillStyle = "#a8a8c4"; cg.fillRect(px0 - 4, pbot - 10, pw + 8, 10); cg.fillRect(px0 - 4, ptop, pw + 8, 8);
+    }
+    var fy = 150, fh = 6, row = 0;
+    while (fy < 214) { for (x = 0; x < 304; x += 24 + row * 6) { cg.fillStyle = ((x / (24 + row * 6) + row) & 1) ? "#3a3458" : "#2e2848"; cg.fillRect(x, fy, 24 + row * 6, fh); } fy += fh; fh += 3; row++; }
+    cg.fillStyle = "rgba(120,100,230,0.35)"; cg.beginPath(); cg.ellipse(152, 190, 70, 14, 0, 0, 7); cg.fill();
+  } else if (kind == "tower") {
+    cg.fillStyle = "#2a2428"; cg.fillRect(0, 0, 304, 214);
+    for (y = 0; y < 170; y += 14) for (x = ((y / 14) & 1) ? -12 : 0; x < 304; x += 24) {   // れんが
+      cg.fillStyle = (x * 3 + y) % 5 == 0 ? "#4a4048" : "#5a5058"; cg.fillRect(x + 2, y + 2, 22, 12);
+      cg.fillStyle = "#6a6068"; cg.fillRect(x + 2, y + 2, 22, 2);
+    }
+    cg.fillStyle = "#1a1418"; cg.fillRect(118, 20, 68, 96);   // まど
+    var win = document.createElement("canvas"); win.width = 304; win.height = 120; bbSky(win.getContext("2d"), 120, night, bbRand(3));
+    cg.drawImage(win, 0, 0, 304, 120, 122, 34, 60, 80);
+    cg.fillStyle = "#1a1418"; cg.beginPath(); cg.moveTo(118, 20); cg.lineTo(152, 6); cg.lineTo(186, 20); cg.lineTo(186, 34); cg.lineTo(118, 34); cg.fill();
+    cg.fillStyle = "#3a3438"; for (x = 132; x < 180; x += 14) cg.fillRect(x, 34, 4, 80); cg.fillRect(122, 72, 60, 4);
+    for (i = 0; i < 2; i++) { var tx = i ? 254 : 42; cg.fillStyle = "#3a2a1a"; cg.fillRect(tx, 76, 8, 24); cg.fillStyle = "#6a6068"; cg.fillRect(tx - 4, 98, 16, 4); }   // たいまつ の だい
+    bbBands(cg, 170, 214, ["#3a3438", "#443e44", "#4e484e"]);
+    for (x = 0; x < 304; x += 38) { cg.fillStyle = "#2a2428"; cg.fillRect(x, 170, 2, 44); }
+  } else {   // そうげん（field・3d など）
+    bbSky(cg, 112, night, R);
+    var peaks = []; for (x = -40; x < 360; x += 40 + Math.floor(R() * 4) * 8) peaks.push([x, 34 + Math.floor(R() * 14) * 2]);
+    for (x = 0; x < 304; x += 2) {   // とおくの やま
+      var h = 0;
+      for (i = 0; i < peaks.length; i++) h = Math.max(h, peaks[i][1] - Math.abs(x - peaks[i][0]) * 0.9);
+      if (h <= 0) continue;
+      h = Math.round(h / 2) * 2;
+      cg.fillStyle = night ? "#2a3460" : "#6a88c8"; cg.fillRect(x, 112 - h, 2, h);
+      if (h > 36) { cg.fillStyle = night ? "#8890b8" : "#eef4ff"; cg.fillRect(x, 112 - h, 2, Math.min(8, h - 34)); }
+    }
+    for (x = 0; x < 304; x += 2) {   // ちかくの おか
+      var hh = Math.round((10 + 6 * Math.sin(x / 23) + 4 * Math.sin(x / 9 + 1)) / 2) * 2;
+      cg.fillStyle = night ? "#1a3a28" : "#3e9a3a"; cg.fillRect(x, 124 - hh, 2, hh + 2);
+      cg.fillStyle = night ? "#24462e" : "#58b448"; cg.fillRect(x, 124 - hh, 2, 2);
+    }
+    var gy2 = 124, gh2 = 3, alt = 0;
+    while (gy2 < 214) { cg.fillStyle = dk(alt ? "#4aa040" : "#44983a"); cg.fillRect(0, gy2, 304, Math.ceil(gh2)); gy2 += Math.ceil(gh2); gh2 += 1.5; alt = 1 - alt; }
+    for (i = 0; i < 60; i++) {   // くさ と はな
+      x = Math.floor(R() * 150) * 2; y = 132 + Math.floor(R() * 40) * 2;
+      cg.fillStyle = dk("#2f7a30"); cg.fillRect(x, y, 2, 4); cg.fillRect(x - 2, y + 2, 2, 2); cg.fillRect(x + 2, y + 2, 2, 2);
+      if (i % 9 == 0) { cg.fillStyle = dk(i % 2 ? "#ffd040" : "#e86090"); cg.fillRect(x, y - 2, 2, 2); }
+    }
+  }
+  return c;
+}
+function drawBattleBg(kind) {
+  var night = isNight() && kind == "field";   // もとの ゲームも よるの せんとうで くらく なるのは field だけ
+  var key = kind + (night ? "n" : "d");
+  if (!bbCache[key]) bbCache[key] = battleBgCanvas(kind, night);
+  g.drawImage(bbCache[key], 158, 48);
+  g.save(); g.beginPath(); g.rect(158, 48, 304, 214); g.clip();
+  if (kind == "tower") {   // たいまつの ほのお
+    for (var i = 0; i < 2; i++) { var tx = 158 + (i ? 254 : 42), f = (frame >> 2) % 3;
+      g.fillStyle = "rgba(255,160,60,0.18)"; g.beginPath(); g.arc(tx + 4, 48 + 70, 22 + f * 2, 0, 7); g.fill();
+      g.fillStyle = "#e84a18"; g.fillRect(tx - 2, 48 + 62 - f * 2, 12, 14 + f * 2); g.fillStyle = "#ff9a20"; g.fillRect(tx, 48 + 66 - f, 8, 10 + f); g.fillStyle = "#ffe060"; g.fillRect(tx + 2, 48 + 70, 4, 6); }
+  } else if (kind == "cave") {   // ひかる すいしょう
+    for (var k = 0; k < 4; k++) { var cx = 158 + 30 + k * 72, cy = 48 + 150 + (k & 1) * 10; g.fillStyle = ((frame >> 3) + k) % 4 == 0 ? "#c0f4ff" : "#60d8f0";
+      g.fillRect(cx, cy, 4, 10); g.fillRect(cx - 2, cy + 4, 8, 4); }
+  } else if (kind == "shrine") {
+    g.fillStyle = "rgba(150,130,255," + (0.10 + ((frame >> 3) % 4) * 0.04) + ")"; g.beginPath(); g.ellipse(310, 238, 60, 10, 0, 0, 7); g.fill();
+  } else if (kind != "town" && !night) {   // くも（ゆっくり ながれる）
+    for (var cw = 0; cw < 3; cw++) {
+      var cx2 = 158 + ((cw * 110 + (frame >> 3)) % 360) - 40, cy2 = 48 + 14 + cw * 18;
+      g.fillStyle = "#ffffff"; g.fillRect(cx2 + 8, cy2, 28, 6); g.fillRect(cx2, cy2 + 6, 48, 8); g.fillStyle = "#d8e8f8"; g.fillRect(cx2 + 2, cy2 + 12, 44, 2);
+    }
+  }
+  g.restore();
+}
+// たきび（リメイク）: 16×16。ほのおは 3コマ、まき と いしの かこい、ゆらぐ あかり、ひのこ
+var FIRE16 = [
+  ["................", ".......r........", "......rr....r...", "......ror..rr...", ".....rooor.ror..", "..r..royyrroor..", "..rrrroyyyooor..", "...rooyywyyor...", "...royywwyyor...", "....oyywwyyo....", "....royyyyor...."],
+  ["................", "........r.......", "...r....rr......", "...rr..ror......", "..ror.roor......", "..roorroyyor..r.", "..roooyyyyorrrr.", "...royyywyyoor..", "...royywwyyor...", "....oyywwyyo....", "....royyyyor...."]
+];
+FIRE16.push(FIRE16[0].map(function (r) { return r.split("").reverse().join(""); }));
+var FIRE16_BASE = ["...kBBroorBBk...", "..pkBBBkkBBBkp..", ".qppkBBBBBBkppq.", ".pqpppkkkkpppqp."];
+var FIRE_COL = { r: "#e84a18", o: "#ff9a20", y: "#ffe060", w: "#fff8c0", k: "#4a2a14", B: "#8a5428", p: "#7a7a88", q: "#b0b0c0" };
+var fireBaseCv = null;
+function drawBonfire(X, Y) {
+  var fl = (frame >> 2) % 3, glow = 0.30 + ((frame >> 1) % 4) * 0.04;
+  var rg = g.createRadialGradient(X + 16, Y + 18, 2, X + 16, Y + 18, 34);
+  rg.addColorStop(0, "rgba(255,180,80," + glow + ")"); rg.addColorStop(1, "rgba(255,120,40,0)");
+  g.fillStyle = rg; g.fillRect(X - 18, Y - 16, 68, 68);
+  if (!fireBaseCv) {   // まきと いし（くろい りんかく つき）は 1かいだけ かいて おぼえる
+    fireBaseCv = document.createElement("canvas"); fireBaseCv.width = 36; fireBaseCv.height = 36;
+    var cg = fireBaseCv.getContext("2d"), P = ["", "", "", "", "", "", "", "", "", "", ""].map(function () { return "................"; }).concat(FIRE16_BASE, ["................"]);
+    var at = function (i, j) { return (i < 0 || j < 0 || i >= 16 || j >= 16) ? "." : P[j].charAt(i); };
+    var base = function (c) { return c == "k" || c == "B" || c == "p" || c == "q"; };
+    cg.fillStyle = "#181008";
+    for (var j0 = 0; j0 < 17; j0++) for (var i0 = -1; i0 <= 16; i0++) if (!base(at(i0, j0)) && (base(at(i0 - 1, j0)) || base(at(i0 + 1, j0)) || base(at(i0, j0 + 1)))) cg.fillRect(2 + i0 * 2, 2 + j0 * 2, 2, 2);
+    for (var j1 = 0; j1 < 16; j1++) for (var i1 = 0; i1 < 16; i1++) { var c1 = at(i1, j1); if (base(c1)) { cg.fillStyle = FIRE_COL[c1]; cg.fillRect(2 + i1 * 2, 2 + j1 * 2, 2, 2); } }
+  }
+  g.drawImage(fireBaseCv, X - 2, Y - 2);
+  var F = FIRE16[fl].concat(FIRE16_BASE);
+  for (var j = 0; j < F.length; j++) for (var i = 0; i < 16; i++) {
+    var c = F[j].charAt(i);
+    if (c == "r" || c == "o" || c == "y" || c == "w") { g.fillStyle = FIRE_COL[c]; g.fillRect(X + i * 2, Y + j * 2, 2, 2); }
+  }
+  for (var sp = 0; sp < 3; sp++) {   // ひのこ
+    var t = (frame + sp * 11) % 33;
+    g.fillStyle = t < 20 ? "#ffe060" : "#e84a18";
+    g.fillRect(X + 10 + ((sp * 7 + (t >> 2)) % 12), Y + 8 - t, 2, 2);
+  }
+}
 // みずの ふち（りくに となりあう がわに なみうちぎわを かく）
 function drawShore(mx, my, X, Y) {
   var dd = [[0, -1], [0, 1], [-1, 0], [1, 0]], wv = (frame >> 4) & 1;
@@ -3924,7 +4080,7 @@ function drawTile(t, X, Y, kind) {
     if (kind == "town" && (t == "l" || t == "b") && !neonT) {   // ランプ と たきびは まえの えを つちの うえに
       ntTile(kind, ".", X, Y);
       if (t == "l") pix(X, Y, LAMP8, { X: "#444", L: wv ? "#fe8" : "#fc3", h: "#fff" }, 4);
-      else pix(X, Y + (((frame >> 3) & 1) ? 1 : 0), FIRE8, { X: "#642", F: (frame >> 2) & 1 ? "#f80" : "#fc3", f: "#ff6" }, 4);
+      else drawBonfire(X, Y);   // リメイクの たきび
       return;
     }
     if (NT[kind][nk] && (!neonT || t == "t" || t == "~" || t == "=")) { ntTile(kind, nk, X, Y); return; }
@@ -4347,19 +4503,7 @@ function draw() {
 
   if (mode == "battle") {
     box(150, 40, 320, 230);
-    if (battleBg == "cave" || battleBg == "shrine") { g.fillStyle = "#211"; g.fillRect(158, 48, 304, 214); g.fillStyle = "#432"; for (var cl = 0; cl < 5; cl++) g.fillRect(170 + cl * 60, 60, 20, 8); }
-    else if (battleBg == "tower") { g.fillStyle = "#213"; g.fillRect(158, 48, 304, 214); g.fillStyle = "#324"; for (var bl = 0; bl < 6; bl++) g.fillRect(158, 60 + bl * 36, 304, 3); }
-    else if (battleBg == "town") { g.fillStyle = "#c96"; g.fillRect(158, 48, 304, 214); }
-    else {   // そうげん（2021/06 ver2.9 てんびょう・やま・くも）
-      g.fillStyle = "#6bf"; g.fillRect(158, 48, 304, 110);
-      g.save(); g.beginPath(); g.rect(158, 48, 304, 110); g.clip();   // やまと くもは わくの なかだけ
-      g.fillStyle = "#fff"; for (var cw = 0; cw < 3; cw++) g.fillRect(180 + cw * 100 + ((frame >> 5) % 20), 62 + (cw * 23) % 40, 44, 10);
-      g.fillStyle = "#4b4"; for (var mi = 0; mi < 5; mi++) { var mx = 140 + mi * 70, mh = 24 + (mi * 37) % 30; g.beginPath(); g.moveTo(mx, 158); g.lineTo(mx + 45, 158 - mh); g.lineTo(mx + 90, 158); g.fill(); }
-      g.restore();
-      g.fillStyle = "#3a3"; g.fillRect(158, 158, 304, 104);
-      for (var dy = 158; dy < 262; dy += 2) for (var dx = 158; dx < 462; dx += 2) if (((dx + dy) >> 1) % 2 == 0) { g.fillStyle = colMul("#3a3", ((dx * 7 + dy * 3) >> 1) % 5 == 0 ? 0.88 : 1.1); g.fillRect(dx, dy, 1, 1); }
-    }
-    if (isNight() && battleBg == "field") { g.fillStyle = "rgba(0,0,50,0.5)"; g.fillRect(158, 48, 304, 214); }   // よるの せんとう（2021/06）
+    drawBattleBg(battleBg);   // リメイク: ばしょごとの はいけい（よるに くらく なるのは もとと おなじく field だけ）
     if (!enemyGone && !(fxBlink > 0 && (frame & 2))) battleMon(214, 72, en[7], en[8]);   // リメイク: こまかい ドットえ   // りんかくは 8px（2021/06）
     statusBox(8, 8);
     if (pet >= 0) {
