@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <title>キャンバスクエスト</title>
 <style>
-body { background:#000; color:#fff; margin:0; text-align:center; font-family:monospace; }
-canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; height:auto; margin-top:10px; border:4px solid #333; }
-#wrap { display:flex; justify-content:center; align-items:center; gap:20px; flex-wrap:wrap; margin-top:10px; }
+/* リメイク（2026/12）: 16ビット JRPG ふうの がめんの まわり */
+body { background:#05061a radial-gradient(ellipse at 50% 30%, #1a2160 0%, #05061a 70%) fixed; color:#fff; margin:0; text-align:center; font-family:"MS Gothic", "Osaka-Mono", monospace; font-weight:bold; }
+canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; height:auto; margin-top:10px; border:6px solid #f2f2ff; border-radius:12px; box-shadow:0 0 0 3px #0a1250, 0 10px 40px rgba(0,0,0,.7); background:#000; }
+#wrap { display:flex; justify-content:center; align-items:center; gap:24px; flex-wrap:wrap; margin-top:16px; }
 #wrap canvas { margin-top:0; }
-.side { width:190px; text-align:left; font-size:14px; color:#bbb; line-height:1.6; }
-.side h3 { font-size:14px; color:#fc0; margin:0 0 8px; letter-spacing:.1em; }
+.side { width:190px; text-align:left; font-size:14px; color:#dde; line-height:1.6; padding:14px 16px; border:3px solid #f2f2ff; border-radius:10px; background:linear-gradient(#22349c, #0a1250); box-shadow:0 0 0 2px #0a1250, 3px 5px 0 rgba(0,0,16,.5); text-shadow:2px 2px 0 #000018; }
+.side h3 { font-size:15px; color:#ffd24a; margin:0 0 8px; letter-spacing:.1em; }
 .side dl { margin:0; }
 .side dt { color:#fff; font-weight:bold; margin-top:10px; }
 .side dd { margin:0 0 0 12px; }
-.side input { width:150px; }
+.side input { width:150px; accent-color:#ffd24a; }
 </style>
 </head>
 <body>
@@ -72,6 +73,26 @@ canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; h
 
 var cv = document.getElementById("c");
 var g = cv.getContext("2d");
+
+// ---- リメイク（2026/12）: 16ビット JRPG ふうの みため。ゲームの しょりは かえない ----
+// もじ: ドットの ような ゴシック（Windows の MS ゴシックが あれば それ）
+var UIFONT = '"MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", monospace';
+// あかるい もじには くろい かげを つけて、ウィンドウの うえで よみやすく する
+(function () {
+  var rawFill = g.fillText;
+  g.fillText = function (t, x, y, mw) {
+    var c = this.fillStyle;
+    if (typeof c == "string" && c.charAt(0) == "#" && c.length == 7) {
+      var lum = parseInt(c.substr(1, 2), 16) * 0.3 + parseInt(c.substr(3, 2), 16) * 0.59 + parseInt(c.substr(5, 2), 16) * 0.11;
+      if (lum > 110) {
+        this.fillStyle = "#000018";
+        if (mw === undefined) rawFill.call(this, t, x + 2, y + 2); else rawFill.call(this, t, x + 2, y + 2, mw);
+        this.fillStyle = c;
+      }
+    }
+    if (mw === undefined) rawFill.call(this, t, x, y); else rawFill.call(this, t, x, y, mw);
+  };
+})();
 
 var mode = "title";   // title, map, cmd, status, shop, inn, battle, ending
 var area = "townA";
@@ -2254,25 +2275,25 @@ function drawCard(c, x, y, w, h, hidden) {
   g.fillStyle = c.s == 1 || c.s == 2 ? "#d22" : "#111";
   var rk = c.r == 1 ? "A" : c.r == 11 ? "J" : c.r == 12 ? "Q" : c.r == 13 ? "K" : String(c.r);
   g.fillText(rk, x + 6, y + 6);
-  g.font = "bold 30px monospace";
+  g.font = "bold 30px " + UIFONT;
   g.fillText(SUITS[c.s], x + w / 2 - 14, y + h / 2 - 10);
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
 }
 
 function drawGame() {
   g.fillStyle = "#064"; g.fillRect(0, 0, 512, 480);
-  g.fillStyle = "#fc0"; g.font = "bold 22px monospace";
+  g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT;
   g.fillText(game == "slot" ? "スロット" : game == "poker" ? "ポーカー" : game == "bj" ? "ブラックジャック" : "モンスターレース", 24, 16);
-  g.font = "18px monospace"; g.fillStyle = "#fff";
+  g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff";
   g.fillText("コイン " + coins, 340, 18);
   g.fillText("かけきん ◀ " + BETS[bet] + " ▶", 24, 360);
   if (game == "slot") {
     for (var i = 0; i < 3; i++) {
       g.fillStyle = "#fff"; g.fillRect(84 + i * 120, 80, 104, 120);
       g.strokeStyle = gs == 1 && i == reelStop ? "#fc0" : "#000"; g.lineWidth = 4; g.strokeRect(84 + i * 120, 80, 104, 120);
-      g.fillStyle = SLOTCOL[reels[i]]; g.font = "bold 40px monospace";
+      g.fillStyle = SLOTCOL[reels[i]]; g.font = "bold 40px " + UIFONT;
       g.fillText(SLOT[reels[i]], 84 + i * 120 + (SLOT[reels[i]].length > 1 ? 14 : 32), 116);
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
     }
     g.fillStyle = "#cfc";
     for (var j = 0; j < 6; j++) g.fillText(SLOT[j] + " 3つ ×" + SLOTPAY[j], 40 + (j % 3) * 150, 230 + (j >> 1 >> 0) * 0 + Math.floor(j / 3) * 28);
@@ -2287,9 +2308,9 @@ function drawGame() {
     if (gs == 1) { g.fillStyle = gsel == 5 ? "#fc0" : "#fff"; g.fillText((gsel == 5 ? "▶ " : "　") + "くばる", 380, 214); }
     g.fillStyle = "#cfc";
     var pt = [["ロイヤル", 250], ["ストフラ", 50], ["4カード", 25], ["フルハウス", 9], ["フラッシュ", 6], ["ストレート", 4], ["3カード", 3], ["2ペア", 2], ["Jいじょうペア", 1]];
-    g.font = "16px monospace";
+    g.font = "bold 16px " + UIFONT;
     for (var j2 = 0; j2 < pt.length; j2++) g.fillText(pt[j2][0] + " ×" + pt[j2][1], 24 + (j2 % 3) * 160, 250 + Math.floor(j2 / 3) * 28);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
   }
   if (game == "bj") {
     g.fillStyle = "#fff";
@@ -2306,10 +2327,10 @@ function drawGame() {
       g.fillStyle = r % 2 ? "#6a3" : "#5a2"; g.fillRect(150, ly, 340, 52);
       g.fillStyle = "#fff"; g.fillRect(470, ly, 4, 52);
       g.fillStyle = gs == 0 && gsel == r ? "#fc0" : "#fff";
-      g.font = "16px monospace";
+      g.font = "bold 16px " + UIFONT;
       g.fillText((gsel == r ? "▶" : "　") + RACERS[r][0], 4, ly + 6);
       g.fillText("×" + RACERS[r][1], 40, ly + 28);
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
       var sh = SHAPE[ENEMY[RACERS[r][2]][7]];
       var col = ENEMY[RACERS[r][2]][8];
       pix(150 + rPos[r] * 0.3, ly + 8, sh, { X: col, o: "#fff" }, 3);
@@ -2741,12 +2762,12 @@ function drawMg() {
   g.fillText(hearts, 400, 418);
   g.fillStyle = "#aaa"; g.fillText(nm[1] + (mgHi[k] ? "　さいこう " + mgHi[k] : ""), 24, 446);
   if (mgT < 90 && !mgOver) {
-    box(76, 150, 360, 100); g.fillStyle = "#fc0"; g.font = "bold 22px monospace"; g.fillText(nm[1], 100, 170);
-    g.font = "18px monospace"; g.fillStyle = "#fff"; g.fillText(nm[2], 100, 206);
+    box(76, 150, 360, 100); g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT; g.fillText(nm[1], 100, 170);
+    g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff"; g.fillText(nm[2], 100, 206);
   }
   if (mgOver) {
-    box(96, 140, 320, 130); g.fillStyle = "#fc0"; g.font = "bold 22px monospace"; g.fillText(mgClear ? "おわり！" : "ゲームオーバー", 120, 160);
-    g.font = "18px monospace"; g.fillStyle = "#fff"; g.fillText("スコア " + mgScore, 120, 196);
+    box(96, 140, 320, 130); g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT; g.fillText(mgClear ? "おわり！" : "ゲームオーバー", 120, 160);
+    g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff"; g.fillText("スコア " + mgScore, 120, 196);
     if ((frame >> 4) & 1) g.fillText("Z で もどる", 120, 232);
   }
 }
@@ -2888,7 +2909,7 @@ function drawDream() {
     g.fillStyle = DP[3]; g.font = "bold 26px serif"; g.fillText(dOver == 1 ? "……あさだ。" : "…………", 196, 170);
     g.font = "18px serif"; if ((frame >> 4) & 1) g.fillText("Z", 250, 230);
   }
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
 }
 
 // ------------------------------------------------------------
@@ -3331,12 +3352,24 @@ function wrapText(t) {
   return lines;
 }
 
+// ウィンドウ（リメイク）: こんいろの グラデーション＋まるい しろわく＋かげ
+function rrect(x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
 function box(x, y, w, h) {
-  g.fillStyle = "#000";
-  g.fillRect(x, y, w, h);
-  g.strokeStyle = "#fff";
-  g.lineWidth = 3;
-  g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+  g.save();
+  g.fillStyle = "rgba(0,0,16,0.45)"; rrect(x + 3, y + 4, w, h, 8); g.fill();
+  var gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, "#22349c"); gr.addColorStop(1, "#0a1250");
+  g.fillStyle = gr; rrect(x, y, w, h, 8); g.fill();
+  g.lineWidth = 3; g.strokeStyle = "#f2f2ff"; rrect(x + 3.5, y + 3.5, w - 7, h - 7, 6); g.stroke();
+  g.lineWidth = 1; g.strokeStyle = "rgba(150,160,230,0.8)"; rrect(x + 6.5, y + 6.5, w - 13, h - 13, 4); g.stroke();
+  g.restore();
 }
 
 function statusBox(x, y) {
@@ -3644,7 +3677,7 @@ function draw() {
   g.fillStyle = "#000";
   g.fillRect(0, 0, 512, 480);
   if (fxShake > 0) g.setTransform(1, 0, 0, 1, rnd(9) - 4, rnd(9) - 4);
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
   g.textBaseline = "top";
 
   if (mode == "title") {
@@ -3653,9 +3686,9 @@ function draw() {
     g.fillRect(76, 56, 360, 76);
     if (LOGO.complete && LOGO.naturalWidth > 0) g.drawImage(LOGO, 96, 74, 320, 40);
     g.fillStyle = "#fc0";
-    g.font = "bold 44px monospace";
+    g.font = "bold 44px " + UIFONT;
     g.fillText("キャンバスクエスト", 58, 160);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
     g.fillStyle = "#fff";
     g.fillText((sel == 0 ? "▶ " : "　") + "はじめから", 190, 280);
     g.fillText((sel == 1 ? "▶ " : "　") + "つづきから", 190, 314);
@@ -3680,13 +3713,13 @@ function draw() {
     g.fillRect(24, 20, 464, 6);
     g.fillRect(24, 454, 464, 6);
     g.fillStyle = "#3a2a10";
-    g.font = "bold 22px monospace";
+    g.font = "bold 22px " + UIFONT;
     g.fillText(MANUAL[page][0], 48, 44);
-    g.font = "16px monospace";
+    g.font = "bold 16px " + UIFONT;
     for (var mi = 0; mi < MANUAL[page][1].length; mi++) g.fillText(MANUAL[page][1][mi], 48, 92 + mi * 28);
     g.fillText("せつめいしょ ver3.2", 48, 420);
     g.fillText((page > 0 ? "◀ " : "　") + (page + 1) + " / " + MANUAL.length + (page < MANUAL.length - 1 ? " ▶" : "　"), 370, 420);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
   }
 
   if (mode == "name") {
@@ -3770,7 +3803,7 @@ function draw() {
       box(8, 8, 496, 340);
       g.fillStyle = "#fff";
       g.fillText("まものずかん", 24, 22);
-      g.font = "16px monospace";
+      g.font = "bold 16px " + UIFONT;
       var zk = 0;
       for (var zi = 0; zi < ENEMY.length; zi++) {
         var zx = 24 + (zi % 2) * 240, zy = 50 + (zi >> 1) * 22;
@@ -3781,7 +3814,7 @@ function draw() {
         if ((metBits >> zi) & 1) { g.fillStyle = "#fc0"; g.fillText("★", zx + 200, zy); }
         if (zc > 0) zk++;
       }
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
       g.fillStyle = "#aaa";
       g.fillText("たおした " + zk + "/" + ENEMY.length + "しゅるい　★は なかまに した", 24, 328);
     }
@@ -3962,10 +3995,10 @@ function draw() {
     if (pet >= 0) {
       box(8, 146, 136, 72);
       g.fillStyle = dispPh > 0 ? "#fff" : "#888";
-      g.font = "16px monospace";
+      g.font = "bold 16px " + UIFONT;
       g.fillText(ENEMY[pet][0], 22, 158);
       g.fillText(dispPh > 0 ? "Lv " + petLv + "　HP " + dispPh : "たおれた", 22, 184);
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
     }
     if (petAsk && (msgs.length == 0 || asking())) {
       box(320, 200, 150, 100);
@@ -4010,9 +4043,9 @@ function draw() {
     var el = (flags & 16) ? ["とうのぬしは たおれた。", "とうは くずれ、まものは ちりぢりに なり、", "まちに へいわが おとずれた。"] : ["とうのぬしは たおれた。", "とうは ひとびとの みはりだいと なり、", "まちに へいわが おとずれた。"];
     for (var ei = 0; ei < 3; ei++) g.fillText(el[ei], 120, 90 + ei * 34);
     g.fillStyle = "#fc0";
-    g.font = "bold 36px monospace";
+    g.font = "bold 36px " + UIFONT;
     g.fillText("キャンバスクエスト", 94, 240);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
     g.fillStyle = "#fff";
     g.fillText("おしまい", 220, 300);
     g.fillStyle = "#aaa";
