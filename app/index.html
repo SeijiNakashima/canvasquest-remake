@@ -1049,6 +1049,23 @@ function myEquips() {
   return it;
 }
 
+// リメイク: ながい リストは ページを わける。←→ で ページを かえる（↑↓は いままでどおり ぜんたいを まわる）
+function pgKey(k, cur, len, size) {
+  if (len <= size || (k != "ArrowLeft" && k != "ArrowRight")) return cur;
+  var pages = Math.ceil(len / size), p = Math.floor(cur / size);
+  p = k == "ArrowLeft" ? (p + pages - 1) % pages : (p + 1) % pages;
+  sfx("cur");
+  return Math.min(len - 1, p * size + cur % size);
+}
+function pgStart(cur, size) { return Math.floor(cur / size) * size; }
+function pgDraw(x, y, cur, len, size) {
+  if (len <= size) return;
+  g.fillStyle = "#aaa";
+  g.fillText("◀ " + (Math.floor(cur / size) + 1) + "/" + Math.ceil(len / size) + " ▶", x, y);
+  g.fillStyle = "#fff";
+}
+var PG_ITEM = 7, PG_BITEM = 4, PG_EQUIP = 7, PG_SELL = 8;
+
 // ver0.9 の ダメージの けいさん。もう つかっていない？
 function calcDamageOld(a, d) {
   var x = a - d;
@@ -1396,7 +1413,7 @@ document.onkeydown = function (e) {
               quest = quest | 2;
               msg("おお、むすめからの てがみか。\nありがとう。これを もっていきなされ。", "talk");
               if (zeitaku < 9) { zeitaku++; msg("ぜいたくやくそうを もらった！", "chest"); }
-              else msg("ぜいたくやくそうを もらったが、\nもう もてない。");
+              else msg("もちものが いっぱいで\nぜいたくやくそうを もらえなかった。");   // リメイク: もとは「もらったが、もう もてない」
             }
             else { msg("ぶきや ぼうぐは かっただけでは つよくならん。", "talk"); msg("そうびの コマンドで みにつけるんじゃ。"); }
           }
@@ -1484,6 +1501,7 @@ document.onkeydown = function (e) {
           msg("じめんを ほると、ふるい つぼが でてきた！", "chest", "shake");
           msg("1500 ゴールドを てにいれた！");
           if (zeitaku < 9) { zeitaku++; msg("ぜいたくやくそうも はいっていた。"); }
+          else msg("ぜいたくやくそうも はいっていたが、\nもちものが いっぱいで もてない。");   // リメイク: もとは なにも でなかった
         }
         else if (!ch || (chests >> ch.id) & 1) msg("とくに なにも みつからなかった。");
         else if (ch.k == "locked" && !(quest & 128)) msg("たからばこには カギが かかっている。");
@@ -1540,6 +1558,7 @@ document.onkeydown = function (e) {
     var its = myItems();
     if (k == "ArrowUp") { isel = (isel + its.length - 1) % its.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % its.length; sfx("cur"); }
+    isel = pgKey(k, isel, its.length, PG_ITEM);
     if (k == "B") mode = "map";
     if (k == "A") {
       sfx("ok");
@@ -1603,6 +1622,7 @@ document.onkeydown = function (e) {
     var eqs = myEquips();
     if (k == "ArrowUp") { isel = (isel + eqs.length - 1) % eqs.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % eqs.length; sfx("cur"); }
+    isel = pgKey(k, isel, eqs.length, PG_EQUIP);
     if (k == "B") mode = "map";
     if (k == "A") {
       sfx("ok");
@@ -1919,6 +1939,7 @@ document.onkeydown = function (e) {
     var sl2 = sellList();
     if (k == "ArrowUp") { sel = (sel + sl2.length) % (sl2.length + 1); sfx("cur"); }
     if (k == "ArrowDown") { sel = (sel + 1) % (sl2.length + 1); sfx("cur"); }
+    sel = pgKey(k, sel, sl2.length + 1, PG_SELL);   // さいごの「やめる」も かぞえる
     if (k == "B" || (k == "A" && sel == sl2.length)) { mode = "shopmenu"; sel = 0; ask("ほかに なにか ありますか？"); }
     else if (k == "A") {
       sfx("buy");
@@ -1963,6 +1984,7 @@ document.onkeydown = function (e) {
     var bits2 = myItems();
     if (k == "ArrowUp") { isel = (isel + bits2.length - 1) % bits2.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % bits2.length; sfx("cur"); }
+    isel = pgKey(k, isel, bits2.length, PG_BITEM);
     if (k == "B") bItem = 0;
     if (k == "A") {
       sfx("ok");
@@ -2685,7 +2707,7 @@ function mgEnd() {
     var g2 = Math.floor(mgScore / 2); if (g2 > 500) g2 = 500;
     gold = (gold + g2) & 0xFFFF;
     msg("スコア " + mgScore + "！ " + g2 + "ゴールドを もらった。", "chest");
-    if (mgScore > 0 && (!mgHi[k] || mgScore > mgHi[k])) { mgHi[k] = mgScore; if (zeitaku < 9) { zeitaku++; msg("さいこう きろく！\nぜいたくやくそうを もらった。", "chest"); } else msg("さいこう きろく！", "chest"); }
+    if (mgScore > 0 && (!mgHi[k] || mgScore > mgHi[k])) { mgHi[k] = mgScore; if (zeitaku < 9) { zeitaku++; msg("さいこう きろく！\nぜいたくやくそうを もらった。", "chest"); } else { msg("さいこう きろく！", "chest"); msg("もちものが いっぱいで\nぜいたくやくそうを もらえなかった。"); } }   // リメイク: いっぱいの ときの ことばを たした
     return;
   }
   if (from == "well") {
@@ -4363,24 +4385,28 @@ function draw() {
     }
     if (mode == "item" && msgs.length == 0) {
       var its2 = myItems();
-      box(140, 120, 340, 40 + its2.length * 34);
+      var ip0 = pgStart(isel, PG_ITEM), ipn = Math.min(PG_ITEM, its2.length - ip0), ipg = its2.length > PG_ITEM ? 30 : 0;
+      box(140, 120, 340, 40 + (its2.length > PG_ITEM ? PG_ITEM : ipn) * 34 + ipg);
       g.fillStyle = "#fff";
-      for (var ii2 = 0; ii2 < its2.length; ii2++) {
-        g.fillText((isel == ii2 ? "▶ " : "　") + its2[ii2][0], 160, 140 + ii2 * 34);
-        g.fillText(String(its2[ii2][1]), 440, 140 + ii2 * 34);
+      for (var ii2 = ip0; ii2 < ip0 + ipn; ii2++) {
+        g.fillText((isel == ii2 ? "▶ " : "　") + its2[ii2][0], 160, 140 + (ii2 - ip0) * 34);
+        g.fillText(String(its2[ii2][1]), 440, 140 + (ii2 - ip0) * 34);
       }
+      pgDraw(160, 140 + PG_ITEM * 34, isel, its2.length, PG_ITEM);
     }
     if (mode == "equip" && msgs.length == 0) {
       var eqs2 = myEquips();
-      box(140, 120, 340, 84 + eqs2.length * 34);
+      var ep0 = pgStart(isel, PG_EQUIP), epr = eqs2.length > PG_EQUIP ? PG_EQUIP : eqs2.length;   // ページが あるときは わくの おおきさを そろえる
+      box(140, 120, 340, 84 + epr * 34 + (eqs2.length > PG_EQUIP ? 30 : 0));
       g.fillStyle = "#fff";
-      for (var ei2 = 0; ei2 < eqs2.length; ei2++) {
+      for (var ei2 = ep0; ei2 < Math.min(eqs2.length, ep0 + PG_EQUIP); ei2++) {
         var ek2 = eqs2[ei2][0], ev2 = eqs2[ei2][1];
         var en2 = ek2 == "wpn" ? WEAPON[ev2][0] + (wpnPlus[ev2] ? "+" + wpnPlus[ev2] : "") : ek2 == "arm" ? ARMOR[ev2][0] + (armPlus[ev2] ? "+" + armPlus[ev2] : "") : ek2 == "shld" ? SHIELD[ev2][0] : ACC[ev2][0];
         var on2 = ek2 == "wpn" ? wpn == ev2 : ek2 == "arm" ? arm == ev2 : ek2 == "shld" ? shld == ev2 : acc == ev2;
-        g.fillText((isel == ei2 ? "▶ " : "　") + (on2 ? "E " : "　") + en2, 160, 140 + ei2 * 34);
+        g.fillText((isel == ei2 ? "▶ " : "　") + (on2 ? "E " : "　") + en2, 160, 140 + (ei2 - ep0) * 34);
       }
-      g.fillText("こうげき " + atkTotal() + "　しゅび " + defTotal(), 172, 150 + eqs2.length * 34);
+      g.fillText("こうげき " + atkTotal() + "　しゅび " + defTotal(), 172, 150 + epr * 34);
+      pgDraw(172, 180 + epr * 34, isel, eqs2.length, PG_EQUIP);
     }
     if ((mode == "yesno") && (msgs.length == 0 || asking())) {
       box(320, 200, 150, 100);
@@ -4443,13 +4469,15 @@ function draw() {
     }
     if (mode == "sell" && msgs.length == 0) {
       var sl3 = sellList();
-      box(120, 120, 380, 54 + sl3.length * 32);
+      var sp0 = pgStart(sel, PG_SELL), spAll = sl3.length + 1, spg = spAll > PG_SELL;   // 「やめる」も 1ぎょうに かぞえる
+      box(120, 120, 380, 22 + (spg ? PG_SELL : spAll) * 32 + (spg ? 30 : 0));
       g.fillStyle = "#fff";
-      for (var sli2 = 0; sli2 < sl3.length; sli2++) {
-        g.fillText((sel == sli2 ? "▶ " : "　") + sl3[sli2][0], 140, 138 + sli2 * 32);
-        g.fillText(sl3[sli2][1] + "G", 430, 138 + sli2 * 32);
+      for (var sli2 = sp0; sli2 < Math.min(spAll, sp0 + PG_SELL); sli2++) {
+        if (sli2 == sl3.length) { g.fillText((sel == sli2 ? "▶ " : "　") + "やめる", 140, 138 + (sli2 - sp0) * 32); continue; }
+        g.fillText((sel == sli2 ? "▶ " : "　") + sl3[sli2][0], 140, 138 + (sli2 - sp0) * 32);
+        g.fillText(sl3[sli2][1] + "G", 430, 138 + (sli2 - sp0) * 32);
       }
-      g.fillText((sel == sl3.length ? "▶ " : "　") + "やめる", 140, 138 + sl3.length * 32);
+      pgDraw(140, 138 + PG_SELL * 32, sel, spAll, PG_SELL);
     }
     if (mode == "shopyes" && (msgs.length == 0 || asking())) {
       box(300, 200, 160, 100);
@@ -4537,12 +4565,15 @@ function draw() {
       }
       if (bItem) {
         var bi2 = myItems();
-        box(220, 290, 284, 40 + bi2.length * 34);
+        // リメイク: もとは 290 から したへ のびて、どうぐが 6しゅるい いじょうだと がめんの そとに はみでていた。4こずつ ページに わける
+        var bp0 = pgStart(isel, PG_BITEM), bpg = bi2.length > PG_BITEM, bty = bpg ? 272 : 290;
+        box(220, bty, 284, 40 + (bpg ? PG_BITEM : bi2.length) * 34 + (bpg ? 26 : 0));
         g.fillStyle = "#fff";
-        for (var bj = 0; bj < bi2.length; bj++) {
-          g.fillText((isel == bj ? "▶ " : "　") + bi2[bj][0], 238, 310 + bj * 34);
-          g.fillText(String(bi2[bj][1]), 474, 310 + bj * 34);
+        for (var bj = bp0; bj < Math.min(bi2.length, bp0 + PG_BITEM); bj++) {
+          g.fillText((isel == bj ? "▶ " : "　") + bi2[bj][0], 238, bty + 20 + (bj - bp0) * 34);
+          g.fillText(String(bi2[bj][1]), 474, bty + 20 + (bj - bp0) * 34);
         }
+        pgDraw(238, bty + 20 + PG_BITEM * 34, isel, bi2.length, PG_BITEM);
       }
     }
   }
