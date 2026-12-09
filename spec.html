@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キャンバスクエスト ver3.2 現状調査</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #222; --sub: #666; --line: #ddd8cc;
+    --accent: #b5751a; --ok: #2f7d4f; --ng: #b23a2e; --warn: #9a6a00; --unk: #5b5b8a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; line-height: 1.7; font-size: 15px; }
+  header { background: #222; color: #fff; padding: 28px 32px 22px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .05em; }
+  header h1 span { color: #fc0; }
+  header p { margin: 6px 0 0; color: #bbb; font-size: 13px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 80px; }
+  h2 { font-size: 20px; border-left: 6px solid var(--accent); padding-left: 10px; margin: 40px 0 14px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  .note { font-size: 13px; color: var(--sub); }
+  code, .ln { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; }
+  .ln { display: inline-block; background: #efece4; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin: 1px 2px 1px 0; white-space: nowrap; color: #444; }
+  ul { margin: 6px 0; padding-left: 1.3em; }
+  li { margin: 2px 0; }
+
+  /* 画面の流れ */
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 14px; }
+  .flow .box { background: #fff8e6; border: 2px solid #e0b860; border-radius: 6px; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
+  .flow .box.main { background: #ffe9b0; border-color: var(--accent); font-weight: bold; }
+  .flow .box.end { background: #e8f1ea; border-color: #7fb08f; }
+  .flow .arr { color: var(--accent); font-weight: bold; }
+  .flow .lbl { font-size: 12px; color: var(--sub); }
+  .lane { border-left: 3px solid #eadfc4; padding-left: 12px; margin: 10px 0; }
+  .lane-title { font-size: 13px; color: var(--sub); margin-bottom: 2px; }
+
+  /* 凡例 */
+  .badge { display: inline-block; font-size: 12px; font-weight: bold; padding: 1px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+  .b-ok { background: var(--ok); }
+  .b-ng { background: var(--ng); }
+  .b-warn { background: var(--warn); }
+  .b-unk { background: var(--unk); }
+
+  /* ツールバー */
+  .toolbar { position: sticky; top: 0; z-index: 5; background: rgba(246,245,241,.96); border-bottom: 1px solid var(--line); padding: 10px 0; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; font-size: 14px; border-radius: 6px; border: 1px solid #999; background: #fff; padding: 6px 14px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: bold; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.filter.on { background: #333; color: #fff; border-color: #333; }
+  .count { font-size: 13px; color: var(--sub); }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 20px; border-radius: 6px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
+  #toast.show { opacity: 1; }
+  #fallback { display: none; margin: 8px 0; }
+  #fallback textarea { width: 100%; height: 160px; }
+
+  /* 一覧表 */
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; vertical-align: top; text-align: left; }
+  th { background: #3a3630; color: #fff; font-size: 13px; font-weight: normal; position: sticky; top: 52px; z-index: 4; }
+  tr.ng td { background: #fdf1ef; }
+  tr.warn td { background: #fdf8ea; }
+  tr.unk td { background: #f2f2f8; }
+  td.no { width: 40px; color: var(--sub); text-align: center; font-family: Consolas, monospace; }
+  td.cat { width: 92px; font-size: 13px; color: var(--sub); }
+  td.name { width: 150px; font-weight: bold; }
+  td.desc { font-size: 14px; }
+  td.desc .gap { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--ng); background: #fff; font-size: 13px; }
+  td.desc .gap.w { border-left-color: var(--warn); }
+  td.desc .gap.u { border-left-color: var(--unk); }
+  td.ref { width: 120px; }
+  td.st { width: 84px; text-align: center; }
+  td.cm { width: 250px; }
+  td.cm textarea { width: 100%; min-height: 64px; font: inherit; font-size: 13px; padding: 6px; border: 1px solid #bbb; border-radius: 4px; resize: vertical; background: #fffef8; }
+  td.cm textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  tr.has-comment td.cm textarea { background: #fff3cf; border-color: var(--accent); }
+  @media (max-width: 980px) {
+    table, tbody, tr, td { display: block; width: auto !important; }
+    thead { display: none; }
+    tr { border-bottom: 2px solid var(--line); }
+    td { border: none; padding: 4px 12px; }
+    td.no { text-align: left; }
+  }
+  footer { margin-top: 40px; font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>キャンバスクエスト</span> ver3.2 現状調査</h1>
+  <p>対象: <code>old/index.html</code>（4216行・1ファイル） ／ 調べ方: ソースを読んだだけ（ゲームは動かしていない） ／ 行番号は <code>old/index.html</code> のもの</p>
+</header>
+<main>
+
+<!-- ============================== 概要 ============================== -->
+<h2>1. 概要</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-top:0">どんなゲームか</h3>
+    <ul>
+      <li>ブラウザで遊ぶ<b>見下ろし型のコマンド RPG</b>。HTML 1ファイルの中に、絵（Canvas 512×480）も音（Web Audio）も全部入っている。外部ファイルはない。</li>
+      <li>目的は「南東の <b>ナジマナイのとう</b> 4階にいる <b>とうのぬし</b> を倒す」こと <span class="ln">L688</span><span class="ln">L941</span>。</li>
+      <li>文字はほぼ<b>ひらがな</b>で、ゲーム内のことばも一部のコメントもひらがなで書かれている。</li>
+      <li>2019/04 の ver0.9 から 2021/09 の ver3.2 まで、機能を足し続けてきた（変更履歴 <span class="ln">L41–71</span>）。カジノ・仲間モンスター・ミニゲーム・夢のダンジョン・3D の町まで入っている。</li>
+      <li>コードは 1本の <code>&lt;script&gt;</code> にまとまっている。状態はほぼ全部グローバル変数で、画面は <code>mode</code> 変数で切り替える <span class="ln">L76</span>。キー処理は 1つの巨大な <code>onkeydown</code> にある <span class="ln">L1113–2073</span>。</li>
+      <li>「みらいのまち」の 3D 描画だけは別の書き方（class/const）になっている。コメントでは外注先の担当とされている <span class="ln">L4054–4197</span>。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">主な機能</h3>
+    <ul>
+      <li><b>移動・探索</b>: フィールド、町 6つ（うち 1つは 3D）、塔 4階、洞窟 2階、祠 2階、隠し谷。宝箱 25個 <span class="ln">L811–837</span></li>
+      <li><b>戦闘</b>: 1対1のコマンド制（たたかう・じゅもん・どうぐ・にげる）。仲間モンスターも一緒に戦う</li>
+      <li><b>育成</b>: Lv1〜15、呪文 9種、装備 4枠（武器・防具・盾・シール）、かじやで +3 まで強化</li>
+      <li><b>性格</b>: 序盤の「3つのしれん」での行動で 6種類のどれかに決まり、それぞれ効果がある</li>
+      <li><b>仲間モンスター</b>: 倒した敵が仲間になる。仲間にもレベルと技がある。あずかりじょあり</li>
+      <li><b>昼と夜</b>: 歩いた歩数で夜になる。夜は人・店・敵が変わる</li>
+      <li><b>やりこみ</b>: カジノ 4種、ゲームセンター（ミニゲーム最大 9種）、夢のめいきゅう、まものずかん</li>
+      <li><b>サブイベント</b>: おつかい、まいご、やまみちへの寄付、たからのちず、あやしいつぼ、竜との会話 など</li>
+      <li><b>記録</b>: ブラウザの localStorage に 3枠まで保存できる</li>
+    </ul>
+  </div>
+</div>
+
+<h3>画面の流れ</h3>
+<div class="card">
+  <div class="lane">
+    <div class="lane-title">はじめから</div>
+    <div class="flow">
+      <span class="box main">タイトル</span><span class="arr">→</span>
+      <span class="box">なまえ入力（4文字まで）</span><span class="arr">→</span>
+      <span class="box">なぞのもり（たきび）</span><span class="arr">→</span>
+      <span class="box">北のしんでん</span><span class="arr">→</span>
+      <span class="box">しれん1 ひろば</span><span class="arr">→</span>
+      <span class="box">しれん2 おり</span><span class="arr">→</span>
+      <span class="box">しれん3 わかれみち</span><span class="arr">→</span>
+      <span class="box">性格が決まる</span><span class="arr">→</span>
+      <span class="box main">アリアハム（町）</span>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="lane-title">つづきから ／ せつめいしょ</div>
+    <div class="flow">
+      <span class="box main">タイトル</span><span class="arr">→</span><span class="box">記録の枠をえらぶ（3枠）</span><span class="arr">→</span><span class="box main">最後に記録した町</span>
+      <span style="width:24px"></span>
+      <span class="box main">タイトル</span><span class="arr">→</span><span class="box">せつめいしょ（16ページ）</span><span class="arr">→</span><span class="box">タイトル</span>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="lane-title">ふだんのプレイ（マップ画面が中心）</div>
+    <div class="flow">
+      <span class="box main">マップ（町・フィールド・ダンジョン）</span>
+      <span class="arr">⇄</span><span class="box">コマンド: はなす / じゅもん / しらべる / どうぐ / そうび / つよさ / ずかん</span>
+    </div>
+    <div class="flow">
+      <span class="box main">マップ</span><span class="arr">→</span><span class="lbl">歩くと</span><span class="box">戦闘</span><span class="arr">→</span>
+      <span class="lbl">勝つ・にげる</span><span class="box">マップ</span>
+      <span class="lbl">／ 負ける</span><span class="arr">→</span><span class="box">最後の町（ゴールド半分）</span>
+    </div>
+    <div class="flow">
+      <span class="box main">マップ</span><span class="arr">→</span><span class="lbl">人と話す</span>
+      <span class="box">店（かう・うる）</span><span class="box">やどや（とまる・きろく）</span><span class="box">カジノ</span><span class="box">ゲームセンター → ミニゲーム</span><span class="box">モンスターじいさん</span><span class="box">はい／いいえ の できごと</span>
+    </div>
+    <div class="flow">
+      <span class="box">やどやで とまる</span><span class="arr">→</span><span class="lbl">ふつう</span><span class="box">朝（全回復）</span>
+      <span class="lbl">／ 1/16（ポルトバは必ず）</span><span class="arr">→</span><span class="box">ゆめのめいきゅう</span><span class="arr">→</span><span class="box">朝</span>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="lane-title">終わり方</div>
+    <div class="flow">
+      <span class="box">塔4階 とうのぬし</span><span class="arr">→</span><span class="lbl">「なかまにならぬか」はい</span><span class="arr">→</span><span class="box end">自動で記録してタイトルへ（てさき ルート）</span>
+    </div>
+    <div class="flow">
+      <span class="box">塔4階 とうのぬし</span><span class="arr">→</span><span class="lbl">いいえ → 戦って勝つ</span><span class="arr">→</span><span class="box">塔をこわす？</span>
+      <span class="arr">→</span><span class="lbl">はい</span><span class="box">くずれる塔（ミニゲーム）</span><span class="arr">→</span><span class="box end">エンディング</span>
+      <span class="lbl">／ いいえ</span><span class="arr">→</span><span class="box end">エンディング</span><span class="arr">→</span><span class="box">フィールドで続けられる</span>
+    </div>
+  </div>
+  <p class="note">mode の値: title, name, manual, slotsel, map, cmd, status, zukan, item, spell, equip, shopmenu, shop, sell, shopyes, inn, yesno, coinbuy, prize, game, stable, stableout, arcade, mg, dream, battle, ending（<span class="ln">L1151–2072</span>）。<span class="ln">L76</span> のコメントには 8つしか書かれていない。</p>
+</div>
+
+<h3>コメントと動作の食い違い（要判断）</h3>
+<div class="card">
+  <p style="margin-top:0">規約に従って、どちらが正しいかは決めていません。下の表で <span class="badge b-ng">食い違い</span> の行です。</p>
+  <ul>
+    <li>No.11 宿代: コメントは「10G」、コードと説明書は「Lv×3G」</li>
+    <li>No.14 ダメージ式: コメントは「こうげき − まもり」、コードは「攻撃 − 守備の半分」に乱数をかける</li>
+    <li>No.15 にげる: コメントは「50%」、コードはすばやさで決まる</li>
+    <li>No.16 メタル系への呪文: コメントは「1 しかきかない」、炎の呪文だけは 0（きかない）</li>
+    <li>No.17 レベルアップ: コメントは「HPも全回復」、コードと説明書は回復しない</li>
+    <li>No.18 ばくだんいし: コメントは「30」、コードは 25〜35</li>
+    <li>No.27 隠し谷の入口: 町の人のヒントは「東側からぶつかれ」、コードは方向を見ていない</li>
+    <li>No.31 変更履歴: 日付や並び順が、本文中のコメントと合わない</li>
+  </ul>
+</div>
+
+<!-- ============================== 一覧表 ============================== -->
+<h2>2. 機能ごとの一覧表</h2>
+<p class="note">
+  <span class="badge b-ok">確認済</span> コードを読んで動作を確かめた
+  <span class="badge b-ng">食い違い</span> コメント・説明書・セリフとコードが合わない
+  <span class="badge b-warn">要確認</span> コードの動作は分かったが、意図した仕様かどうか分からない
+  <span class="badge b-unk">未確認</span> コードからは決められない
+  ／ 右の欄に質問やコメントを書き、「コメントをまとめてコピー」を押すと、項目名と一緒にクリップボードへコピーされます（書いた内容はこのブラウザに自動で保存されます）。
+</p>
+
+<div class="toolbar">
+  <button class="primary" id="copyBtn">コメントをまとめてコピー</button>
+  <span class="count" id="count">コメント 0件</span>
+  <span style="flex:1"></span>
+  <span class="note">しぼりこみ:</span>
+  <button class="filter on" data-f="all">すべて</button>
+  <button class="filter" data-f="ng">食い違い</button>
+  <button class="filter" data-f="warn">要確認</button>
+  <button class="filter" data-f="unk">未確認</button>
+  <button class="filter" data-f="commented">コメントあり</button>
+  <button id="clearBtn">コメントを全部消す</button>
+</div>
+<div id="fallback"><p class="note">自動でコピーできませんでした。下の文字を選んでコピーしてください。</p><textarea readonly></textarea></div>
+
+<table id="spec">
+<thead><tr><th>No</th><th>分類</th><th>項目</th><th>今の動作</th><th>根拠の行</th><th>状態</th><th>質問・コメント</th></tr></thead>
+<tbody>
+
+<tr data-st="ok"><td class="no">1</td><td class="cat">画面</td><td class="name">タイトル画面</td>
+<td class="desc">「はじめから／つづきから／せつめいしょ」の3択。↑↓でえらび、Z で決定。上にロゴ画像（ファイルの中に埋め込まれた PNG）と「ver3.2」が出る。</td>
+<td class="ref"><span class="ln">L1151–1163</span><span class="ln">L3650–3665</span><span class="ln">L4051–4052</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">2</td><td class="cat">画面</td><td class="name">なまえ入力</td>
+<td class="desc">ひらがな表からえらぶか、キーボードでかなを直接打つ。4文字まで。何も入れないと「ゆうしゃ」になる。「もどる」でタイトルへ、X か Backspace で1文字消す。</td>
+<td class="ref"><span class="ln">L1164–1175</span><span class="ln">L840–841</span><span class="ln">L1100–1107</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">3</td><td class="cat">画面</td><td class="name">検証用のなまえ「きゃばす」</td>
+<td class="desc">なまえを「きゃばす」にして始めると、Lv15・50000G・装備ほぼ全部・コイン5000・道具9個ずつ・仲間（あおゼリー Lv30）の状態で始まる。
+<div class="gap w">プレイヤーも使える隠し機能のまま残っている。残すかどうかは未定。</div></td>
+<td class="ref"><span class="ln">L933–939</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">4</td><td class="cat">画面</td><td class="name">せつめいしょ</td>
+<td class="desc">16ページ。←→（または Z）でページをめくり、X でタイトルへもどる。
+<div class="gap w">履歴には「なかみは ver0.9 のもの」<span class="ln">L48</span> と「ver1.5 で作り直した」<span class="ln">L53</span> の両方が書かれている。今の中身は ver3.2 の機能まで書かれているが、「コマンド」のページには「ずかん」がない。</div></td>
+<td class="ref"><span class="ln">L687–704</span><span class="ln">L2063–2069</span><span class="ln">L3676–3690</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">5</td><td class="cat">操作</td><td class="name">キー操作</td>
+<td class="desc">やじるし＝移動・えらぶ、Z/Enter/スペース＝決定、X/Esc＝もどる、M＝音のオン・オフ、−/＋（=、; も可）＝音量。Shift を押しながら歩くと速い（待ち時間 110ms→55ms）。宿で眠って画面が暗いあいだはキーを受け付けない。</td>
+<td class="ref"><span class="ln">L1112–1127</span><span class="ln">L1213</span><span class="ln">L1114</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">6</td><td class="cat">序盤</td><td class="name">3つのしれんと性格</td>
+<td class="desc">なぞのもりのたきびから始まり、北のしんでんの床を踏むと試練1〜3に進む。試練での行動で6つの性格に点が入り、いちばん点の高い性格になる（同点なら表の前にある方）。試練が終わるとアリアハムへ移る。</td>
+<td class="ref"><span class="ln">L1183–1186</span><span class="ln">L1274–1279</span><span class="ln">L909–942</span><span class="ln">L1394–1413</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">7</td><td class="cat">序盤</td><td class="name">性格の効果</td>
+<td class="desc">ゆうかん: 会心 1/24（ふつう 1/32）／ やさしい: 回復呪文 +5 ／ ずるがしこい: 逃げやすさ ×1.5 ／ のんき: 宿代が半額（切り上げ）／ がんこ: 守備 +2 ／ ひとなつっこい: 仲間になる確率 1/4（ふつう 1/6）。古い記録で性格がない場合は効果なし。</td>
+<td class="ref"><span class="ln">L2026</span><span class="ln">L1570</span><span class="ln">L2053</span><span class="ln">L1613</span><span class="ln">L1021</span><span class="ln">L2521</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">8</td><td class="cat">移動</td><td class="name">マップのつながり</td>
+<td class="desc">フィールドの A/B/C/F/P が町、T が塔、K が洞窟、R が祠。町の出口からは、フィールド上のその町の位置にもどる。町に入ると「最後に寄った町」が更新される（キノコのつばさ・テレポン・全滅のもどり先）。</td>
+<td class="ref"><span class="ln">L1221–1236</span><span class="ln">L1269–1273</span><span class="ln">L662</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">9</td><td class="cat">移動</td><td class="name">3D の町（みらいのまち）</td>
+<td class="desc">ここだけレイキャストの 3D 表示で、↑↓で前後に動き、←→で向きを変える。左上にミニマップが出る。宝箱と仲間は描かれない。3D 描画のコードは別の書き方で、「外注先に聞かずに変えない」とコメントにある。</td>
+<td class="ref"><span class="ln">L1189–1204</span><span class="ln">L3716–3720</span><span class="ln">L4054–4197</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">10</td><td class="cat">世界</td><td class="name">昼と夜</td>
+<td class="desc">歩数カウンタ <code>clock</code> が 240 で1周し、160〜239 が夜。<code>clock</code> が進むのはフィールド・洞窟・祠・塔を歩いたときだけで、町では進まない。宿に泊まると朝（0）になる。記録を読みこんだときも朝にもどる。
+夜は、歩きまわる人が消えて夜だけの人が出る。店は閉まる（宿・カジノ・やみいちは開いている）。ルプガニから出る船は出ない（帰りの船は出る）。
+<div class="gap w">夜かどうかは記録に入らない（読みこむと必ず朝）。</div></td>
+<td class="ref"><span class="ln">L971–983</span><span class="ln">L1237</span><span class="ln">L1059</span><span class="ln">L1095</span><span class="ln">L1445</span><span class="ln">L1359</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">11</td><td class="cat">町</td><td class="name">やどや</td>
+<td class="desc">宿代は Lv×3G（のんきは Lv×1.5 を切り上げ）。泊まると画面が暗くなり、HP・MP・どく・ねむり・仲間の HP が回復して朝になる。1/16 でゆめを見る（ポルトバの宿では必ず見る）。「きろくする」もここでできる。
+<div class="gap">コメント <span class="ln">L1612</span> は「やどだい 10G」、コードと説明書 <span class="ln">L696</span> は「レベル×3」。</div></td>
+<td class="ref"><span class="ln">L1605–1625</span><span class="ln">L1057–1064</span><span class="ln">L4205</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">12</td><td class="cat">戦闘</td><td class="name">エンカウント率</td>
+<td class="desc">1歩ごとに: 草原 1/24、森 1/14、砂浜 1/32、橋 0、隠し谷 1/16、洞窟 1/16、祠 1/14、塔 1/18。戦闘のあと 8〜12歩、せいすいは 60歩、バニシュンは 80歩のあいだ敵が出ない。町では出ない。</td>
+<td class="ref"><span class="ln">L1241–1247</span><span class="ln">L1296</span><span class="ln">L1314</span><span class="ln">L1329</span><span class="ln">L1140</span><span class="ln">L1550</span><span class="ln">L1578</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">13</td><td class="cat">戦闘</td><td class="name">出てくる敵</td>
+<td class="desc">フィールドでは、いる場所（西・北・南など）で敵が決まる。夜は一段強い敵になり、1/6 で「よるのまじん」が出る。1/24 でボーナスの敵（はぐれ・はがねゼリー・こがねのきょじん）が出る。とうのぬしを倒したあとの夜は、1/12 で「よるのおう」が出る（倒すまで）。全25種類。</td>
+<td class="ref"><span class="ln">L1248–1258</span><span class="ln">L252–278</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">14</td><td class="cat">戦闘</td><td class="name">たたかう（ダメージ）</td>
+<td class="desc">基準値 =（自分の攻撃合計 − 敵の守備÷2）。ダメージはその 0.5〜約1.0 倍の乱数。基準値が 1 未満なら 0 か 1。会心の一撃は 1/32（ゆうかん 1/24、ごうけつのシール 1/16）で、敵の守備を無視する。
+<div class="gap">コメント <span class="ln">L2019</span> は「ダメージ = こうげき − まもり (2019/04)」で、今の式と合わない。</div></td>
+<td class="ref"><span class="ln">L2017–2037</span><span class="ln">L1020</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">15</td><td class="cat">戦闘</td><td class="name">にげる</td>
+<td class="desc">「乱数×すばやさ×2（ずるがしこいは×3、はやてのシールはさらに×2）」が「乱数×敵のすばやさ」より大きければ逃げられる。失敗すると敵の攻撃を2回受ける（失敗時の攻撃とターン終わりの攻撃）。とうのぬし・いにしえのりゅうからは逃げられない。ほこらのばんにんとよるのおうからは逃げられる。
+<div class="gap">コメント <span class="ln">L2049</span> は「にげる（50%）」。失敗すると攻撃を2回受けることや、ボスの一部から逃げられることが意図どおりかも分からない。</div></td>
+<td class="ref"><span class="ln">L2048–2061</span><span class="ln">L2342–2346</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">16</td><td class="cat">戦闘</td><td class="name">じゅもん</td>
+<td class="desc">9種類で、レベルが上がると覚える。フィールドでは攻撃の呪文が使えず、戦闘ではテレポン・バニシュンが使えない。弱点の属性なら1.5倍（敵12種）。メタル系のゼリー3種には、炎は「きかなかった」（0ダメージ）、氷・雷は 1ダメージ。
+<div class="gap">コメント <span class="ln">L2003</span> は「かたいゼリーには 1 しかきかない」だが、炎は <span class="ln">L1996</span> で先に「きかない」になる。</div></td>
+<td class="ref"><span class="ln">L244–247</span><span class="ln">L1554–1580</span><span class="ln">L1975–2010</span><span class="ln">L101</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">17</td><td class="cat">育成</td><td class="name">レベルアップ</td>
+<td class="desc">最大 Lv15。経験値の表で能力が決まる。レベルが上がっても HP・MP は回復しない（最大値だけ上がる）。上がった能力と覚えた呪文が表示される。
+<div class="gap">コメント <span class="ln">L2490</span> は「レベルが あがったら HPも ぜんかいふく」。コードと説明書 <span class="ln">L691</span> は「回復しない」。</div></td>
+<td class="ref"><span class="ln">L2491–2503</span><span class="ln">L213–230</span><span class="ln">L242</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">18</td><td class="cat">道具</td><td class="name">どうぐ</td>
+<td class="desc">やくそう HP+20〜27、ぜいたくやくそう HP+50〜65、まほうのおもち MP+20、せいすい 60歩敵が出ない、ばくだんいし（戦闘中だけ）守備無視で 25〜35、どくけしそう、キノコのつばさ（最後の町へ）。どれも9個まで。
+<div class="gap">コメント <span class="ln">L1969</span> は「しゅびを むしして 30」、コードは 25〜35。</div>
+<div class="gap w">戦闘中のやくそうだけ、最大 HP を超えて回復する <span class="ln">L1950–1955</span>（フィールドや、ぜいたくやくそうには上限がある）。</div></td>
+<td class="ref"><span class="ln">L1518–1553</span><span class="ln">L1941–1974</span><span class="ln">L985–996</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">19</td><td class="cat">戦闘</td><td class="name">どく・ねむり</td>
+<td class="desc">どく: どくバチ・みどりへびの攻撃のあと 1/4 でかかる。4歩ごとに HP−1（1より下にはならない）。町では減らない。ねむり: くらやみぎつね・まほうつかい・よるのまじんの攻撃のあと 1/5 でかかる。次に Z を押したとき、そのターンは動けない。
+<div class="gap w">ねむりは戦闘が始まるときに消えないので、戦闘が終わっても次の戦闘まで残る（宿・読みこみ・はじめからで消える）。戦闘中のどくけしそうは、どくでなくても「どくが きえた」と出て1個減る。</div></td>
+<td class="ref"><span class="ln">L1239</span><span class="ln">L2450–2451</span><span class="ln">L2014</span><span class="ln">L2326–2340</span><span class="ln">L1967</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">20</td><td class="cat">戦闘</td><td class="name">負けたとき（全滅）</td>
+<td class="desc">「ちからつきた」のあと最後の町にもどる。ゴールドは半分、HP は全回復、MP はそのまま。</td>
+<td class="ref"><span class="ln">L2453–2460</span><span class="ln">L1141</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">21</td><td class="cat">装備</td><td class="name">装備と店</td>
+<td class="desc">武器・防具・盾・シールの4枠。買っただけでは強くならず、買ったときに「いま装備するか」と聞かれる。売値は買値の半分。店で売っていないもの（ねだん0）は売れない。シールは1枚だけ装備できる。まほうのたては炎のダメージが半分になる。夜のルプガニには、やみいち（高い装備）と夜の道具屋（たからのちず）が開く。</td>
+<td class="ref"><span class="ln">L1581–1602</span><span class="ln">L1700–1731</span><span class="ln">L999–1016</span><span class="ln">L746</span><span class="ln">L751</span><span class="ln">L2414</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">22</td><td class="cat">装備</td><td class="name">かじや（カゼーブ）</td>
+<td class="desc">100G で、いま装備している武器を +1 にする（3回まで）。武器が +3 になっていれば防具を強化する。盾とシールは強化できない。強化した数は装備ごとに記録される。
+<div class="gap w">どちらを強化するかは選べない。防具を強化するには、先に武器を +3 にするか、武器を外す必要がある。</div></td>
+<td class="ref"><span class="ln">L1414–1418</span><span class="ln">L1791–1799</span><span class="ln">L750</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">23</td><td class="cat">記録</td><td class="name">きろく（セーブ・ロード）</td>
+<td class="desc">宿の「きろくする」で3枠から選んで保存する（localStorage の <code>cq_save</code> / <code>cq_save2</code> / <code>cq_save3</code>）。読みこむと HP・MP は満タンで、最後の町から朝で始まる。保存しないもの: 今の HP・MP・いる場所・時間帯。音量は <code>cq_vol</code> に別に保存される。
+<div class="gap w">記録して読みこみ直すと、宿代を払わずに全回復できる。<span class="ln">L1040</span> に「ここを変えると今までの記録が読めなくなる。ぜったいにさわるな」とある。</div></td>
+<td class="ref"><span class="ln">L1039–1098</span><span class="ln">L1626–1642</span><span class="ln">L2940</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="unk"><td class="no">24</td><td class="cat">記録</td><td class="name">古い記録との互換</td>
+<td class="desc">ver1.6 の形式（仲間がばんごうだけ、レベルなし）や、性格のない ver2.0 より前の記録も読みこめるように、場合分けが書かれている。形式がおかしいと「こわれています」と出る。
+<div class="gap u">古い記録を実際に読みこんで試していないので、ちゃんと読めるかは未確認。</div></td>
+<td class="ref"><span class="ln">L1073–1090</span></td><td class="st"><span class="badge b-unk">未確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">25</td><td class="cat">物語</td><td class="name">とうのぬしと終わり方</td>
+<td class="desc">塔4階でさそわれ、「はい」と答えると<b>確認なしで今の枠に自動保存</b>されてタイトルへ（町の人が冷たくなる）。「いいえ」なら戦い、勝つと「塔をこわすか」を聞かれる。こわすとミニゲーム「くずれる とう」のあとエンディング、残すとすぐエンディング。エンディングのあとはフィールドで続けられる（自動保存はない）。
+<div class="gap w">さそいに「はい」と答えると、記録の枠が予告なしに上書きされる。</div></td>
+<td class="ref"><span class="ln">L1324</span><span class="ln">L1752–1765</span><span class="ln">L2466–2470</span><span class="ln">L1145</span><span class="ln">L2070–2072</span><span class="ln">L4008–4023</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">26</td><td class="cat">仲間</td><td class="name">なかまの まもの</td>
+<td class="desc">ボス以外を倒すと 1/6（ひとなつっこいは 1/4）で「なかまにしますか」と聞かれる。同じ種類は1匹だけ。連れて歩けるのは1匹で、2匹目からはモンスターじいさんへ送られる（5匹まで、あおゼリーを Lv10 まで育てると8匹）。仲間は一緒に戦い、レベルが上がると技を覚える。敵の攻撃の 1/3 は仲間をねらう。仲間に話しかけて、やくそうをあげることもできる。</td>
+<td class="ref"><span class="ln">L2519–2525</span><span class="ln">L2380–2385</span><span class="ln">L2349–2377</span><span class="ln">L899</span><span class="ln">L1435–1443</span><span class="ln">L164–199</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">27</td><td class="cat">探索</td><td class="name">隠し谷「ルビスのほころび」</td>
+<td class="desc">フィールドの (36,18) にある山へ進むと、隠し谷にワープする。中には「ひかりのつるぎ」と「ひかりのよろい」の宝箱がある。
+<div class="gap">夜の町の人のヒント <span class="ln">L747</span> は「ひがしがわから ぶつかってみな」だが、コードは進む向きを見ていない。北側の (36,17) は平地なので、上から入っても行ける。</div></td>
+<td class="ref"><span class="ln">L1222–1223</span><span class="ln">L299–300</span><span class="ln">L821–822</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="ok"><td class="no">28</td><td class="cat">サブ</td><td class="name">サブイベント</td>
+<td class="desc">てがみ（アリアハム→ルプガニ、ぜいたくやくそう）、おもちゃ（塔1階→カゼーブ、100G）、まいご（夜のアリアハム、200G）、ほこらのカギ（うみへびを倒す）、やまみち（500G 寄付→宿で一晩寝ると道が開く）、あやしいつぼ（500G、1/3 で 3000G・1/3 できんいろゼリー・1/3 からっぽ）、いど（5ダメージ→ミニゲーム→1500G）、たからのちず（500G、フィールドのどこかを掘ると 1500G）、いにしえのりゅう（とうのぬしを倒したあとに会える。話すと りゅうのうろこ、戦うこともできる）。</td>
+<td class="ref"><span class="ln">L1368–1393</span><span class="ln">L1420–1434</span><span class="ln">L1771–1790</span><span class="ln">L1460–1466</span><span class="ln">L1688–1698</span><span class="ln">L1766–1770</span></td><td class="st"><span class="badge b-ok">確認済</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">29</td><td class="cat">カジノ</td><td class="name">カジノ（オラクルベリーズ）</td>
+<td class="desc">ルプガニから船で行く（初回はただ、2回目から 10G、帰りはただ。お金を払った行きの船だけ、1/6 で「うみのまもの」ミニゲームになる）。コインは1枚20G で 10枚か50枚ずつ買う。スロット・ポーカー・ブラックジャック・モンスターレースがあり、賭けは 1/5/10枚。コインは景品と交換できる（上限 16383枚）。
+<div class="gap w">スロットは、Z を押したときに見えている絵柄ではなく、乱数で止まる絵柄が決まる <span class="ln">L2192</span>。レースの勝ちはスタート時に決まっている <span class="ln">L2179–2183</span>。ブラックジャックは親のブラックジャックを判定していない。</div></td>
+<td class="ref"><span class="ln">L2091–2247</span><span class="ln">L1358–1361</span><span class="ln">L1803–1814</span><span class="ln">L1825–1833</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">30</td><td class="cat">やりこみ</td><td class="name">ゲームセンター・ミニゲーム・ゆめ</td>
+<td class="desc">みらいのまちで、1回20G で遊べる。もらえるゴールドはスコアの半分（最大500G）。自己ベストを更新すると、ぜいたくやくそうがもらえる。最初は5種＋ゆめ。いど・とう・ふねの出来事で遊ぶと、そのステージも並ぶ。ゆめのめいきゅう: 白黒（緑4色）のターン制ダンジョンで、3階おりると朝。かけら1個につき 100G もらえる。
+<div class="gap w">説明書 <span class="ln">L700</span> は「スコアの半分のゴールド」とだけ書いていて、500G の上限 <span class="ln">L2664</span> にふれていない。</div></td>
+<td class="ref"><span class="ln">L2535–2687</span><span class="ln">L1816–1824</span><span class="ln">L2756–2845</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="ng"><td class="no">31</td><td class="cat">コード</td><td class="name">変更履歴のコメント</td>
+<td class="desc">ファイルの先頭に、ver0.9〜ver3.2 の履歴がある。
+<div class="gap">ver2.0（2020/09）の行だけが末尾 <span class="ln">L71</span> にあり、時系列の順になっていない。履歴では「ぼうけんのきろく」「ルビスのほころび」「どうくつ」は ver1.5（2020/04）<span class="ln">L52</span> だが、本文のコメントでは「2020/03」<span class="ln">L1039</span><span class="ln">L1222</span><span class="ln">L1281</span> になっている。</div></td>
+<td class="ref"><span class="ln">L41–71</span></td><td class="st"><span class="badge b-ng">食い違い</span></td><td class="cm"></td></tr>
+
+<tr data-st="warn"><td class="no">32</td><td class="cat">コード</td><td class="name">数の上限</td>
+<td class="desc">ゴールドを足すとき、多くの場所で <code>&amp; 0xFFFF</code> をかけている。そのため、65535 を超えると止まらずに 0 から数え直す（例: 65000G で 1000G 拾うと 464G）。経験値は 65535、コインは 16383 で止まる。
+<div class="gap w">ゴールドだけ、上限で止まらずにあふれる。わざとかは分からない。</div></td>
+<td class="ref"><span class="ln">L2487</span><span class="ln">L1481</span><span class="ln">L1905</span><span class="ln">L2482</span><span class="ln">L2093</span></td><td class="st"><span class="badge b-warn">要確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="unk"><td class="no">33</td><td class="cat">コード</td><td class="name">使われていないコード・設定</td>
+<td class="desc"><code>TOWER_OLD</code>（ver1.0 より前の塔）と <code>calcDamageOld</code>（ver0.9 のダメージ計算）は、定義されているだけでどこからも呼ばれていない（検索で確認）。<code>EVENT_MODE</code>（ゴールド2倍のイベント）は 0 になっていて、効いていない。
+<div class="gap u">消してよいか、まだ使う予定があるかは、コードからは分からない。</div></td>
+<td class="ref"><span class="ln">L664–681</span><span class="ln">L1031–1036</span><span class="ln">L683–684</span><span class="ln">L2484</span></td><td class="st"><span class="badge b-unk">未確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="unk"><td class="no">34</td><td class="cat">コード</td><td class="name">敵の経験値・ゴールドの調整</td>
+<td class="desc">コメントには「2020/03 経験値とゴールドを1.5倍にした（ボスはそのまま）」<span class="ln">L251</span>、履歴には「ver1.6 序盤の経験値・ゴールドを増やした」<span class="ln">L54</span> とある。
+<div class="gap u">元の値が残っていないので、今の表の値が本当に1.5倍されたものかは未確認。</div></td>
+<td class="ref"><span class="ln">L250–278</span></td><td class="st"><span class="badge b-unk">未確認</span></td><td class="cm"></td></tr>
+
+<tr data-st="unk"><td class="no">35</td><td class="cat">音</td><td class="name">BGM と効果音</td>
+<td class="desc">Web Audio で音を作っている（音声ファイルはない）。最初にキーを押したときに音が始まる。曲は場面で変わる（タイトル・フィールド・町・塔・戦闘・ボス・カジノ・みらいのまち）。ゆめの中は音なし。音量は 0〜10（音の大きさは2乗のカーブ）。
+<div class="gap u">ゲームを動かしていないので、実際の鳴り方や聞こえ方は未確認。</div></td>
+<td class="ref"><span class="ln">L2938–3202</span><span class="ln">L1119</span></td><td class="st"><span class="badge b-unk">未確認</span></td><td class="cm"></td></tr>
+
+</tbody>
+</table>
+
+<footer>
+  作成: 2026-12-08 ／ <code>old/index.html</code> は変更していません。外部ライブラリは使っていません。コメントの保存先: このブラウザの localStorage（キー <code>cq_spec_comments</code>）。
+</footer>
+</main>
+<div id="toast"></div>
+
+<script>
+(function () {
+  var KEY = "cq_spec_comments";
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { saved = {}; }
+
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#spec tbody tr"));
+  rows.forEach(function (tr) {
+    var no = tr.querySelector(".no").textContent.trim();
+    var st = tr.getAttribute("data-st");
+    if (st !== "ok") tr.classList.add(st);
+    var ta = document.createElement("textarea");
+    ta.placeholder = "質問・コメントを書く";
+    ta.value = saved[no] || "";
+    ta.addEventListener("input", function () {
+      if (ta.value.trim()) saved[no] = ta.value; else delete saved[no];
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      mark(tr, ta); updateCount();
+    });
+    tr.querySelector(".cm").appendChild(ta);
+    mark(tr, ta);
+  });
+
+  function mark(tr, ta) { tr.classList.toggle("has-comment", ta.value.trim() !== ""); }
+
+  function collect() {
+    var out = [];
+    rows.forEach(function (tr) {
+      var v = tr.querySelector(".cm textarea").value.trim();
+      if (!v) return;
+      var no = tr.querySelector(".no").textContent.trim();
+      var name = tr.querySelector(".name").textContent.trim();
+      var st = tr.querySelector(".st").textContent.trim();
+      var body = v.split(/\r?\n/).map(function (l) { return "  " + l; }).join("\n");
+      out.push("No." + no + " " + name + "（" + st + "）\n" + body);
+    });
+    return out;
+  }
+
+  function updateCount() {
+    document.getElementById("count").textContent = "コメント " + collect().length + "件";
+  }
+
+  function toast(t) {
+    var el = document.getElementById("toast");
+    el.textContent = t; el.classList.add("show");
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { el.classList.remove("show"); }, 2200);
+  }
+
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function showFallback(text) {
+    var fb = document.getElementById("fallback");
+    fb.style.display = "block";
+    var ta = fb.querySelector("textarea");
+    ta.value = text; ta.focus(); ta.select();
+  }
+
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var items = collect();
+    if (items.length === 0) { toast("コメントがまだありません"); return; }
+    var text = "【キャンバスクエスト ver3.2 現状調査へのコメント】（" + items.length + "件）\n\n" + items.join("\n\n") + "\n";
+    var done = function () { document.getElementById("fallback").style.display = "none"; toast(items.length + "件のコメントをコピーしました"); };
+    var fail = function () { if (legacyCopy(text)) done(); else showFallback(text); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+    else fail();
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function () {
+    if (!confirm("書いたコメントを全部消します。よろしいですか？")) return;
+    saved = {};
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    rows.forEach(function (tr) { var ta = tr.querySelector(".cm textarea"); ta.value = ""; mark(tr, ta); });
+    updateCount();
+  });
+
+  var filters = Array.prototype.slice.call(document.querySelectorAll("button.filter"));
+  filters.forEach(function (b) {
+    b.addEventListener("click", function () {
+      filters.forEach(function (x) { x.classList.toggle("on", x === b); });
+      var f = b.getAttribute("data-f");
+      rows.forEach(function (tr) {
+        var show = f === "all" ||
+          (f === "commented" ? tr.classList.contains("has-comment") : tr.getAttribute("data-st") === f);
+        tr.style.display = show ? "" : "none";
+      });
+    });
+  });
+
+  updateCount();
+})();
+</script>
+</body>
+</html>
