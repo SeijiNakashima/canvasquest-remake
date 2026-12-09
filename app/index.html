@@ -2720,7 +2720,7 @@ function drawMg() {
       if (ob.k == "rock") { g.fillStyle = "#888"; g.fillRect(ob.x, ob.y, 28, 24); g.fillStyle = "#555"; g.fillRect(ob.x + 4, ob.y + 4, 20, 16); }
       else pix(ob.x + 2, ob.y + 2, SHAPE[k == "boat" ? 12 : 1], { X: k == "boat" ? "#3ad" : "#a6f", o: "#fff" }, 2);
     }
-    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, (mgT >> 3) & 1);
+    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, (mgT >> 3) & 1, 5);
   }
   if (k == "run" || k == "well") {
     g.fillStyle = dark ? "#432" : "#3a3"; g.fillRect(0, 320, 512, 80);
@@ -2728,7 +2728,7 @@ function drawMg() {
     for (var gq = 0; gq < mgObjs.length; gq++) if (mgObjs[gq].k == "gap") g.fillRect(mgObjs[gq].x, 320, mgObjs[gq].w, 80);
     if (!dark) { g.fillStyle = "#fff"; for (var cl = 0; cl < 4; cl++) g.fillRect(((cl * 170) - (mgDist >> 2)) % 600 + 60, 40 + cl * 50, 60, 16); }
     for (var ej = 0; ej < mgObjs.length; ej++) if (mgObjs[ej].k == "en") pix(mgObjs[ej].x, mgObjs[ej].y, SHAPE[0], { X: dark ? "#9bd" : "#4af", o: "#fff" }, 2);
-    if (!(mgInv & 4)) person(96, mgY, PAL[0], 3, mgVy == 0 ? (mgT >> 2) & 1 : 1);
+    if (!(mgInv & 4)) person(96, mgY, PAL[0], 3, mgVy == 0 ? (mgT >> 2) & 1 : 1, 5);
     if (k == "well") { g.fillStyle = "#fff"; g.fillRect(16, 12, 480, 6); g.fillStyle = "#fc3"; g.fillRect(16, 12, Math.floor(480 * (mgDist > 3000 ? 3000 : mgDist) / 3000), 6); }
   }
   if (k == "block") {
@@ -2739,7 +2739,7 @@ function drawMg() {
   }
   if (k == "catch") {
     for (var cj = 0; cj < mgObjs.length; cj++) { var oc = mgObjs[cj]; pix(oc.x, oc.y, SHAPE[0], { X: oc.k == "gold" ? "#fc3" : oc.k == "steel" ? "#bbc" : "#4af", o: "#fff" }, 2); }
-    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, 0);
+    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, 0, 5);
     g.fillStyle = "#a73"; g.fillRect(mgX - 4, mgY + 10, 40, 6);   // かご
   }
   if (k == "whack") {
@@ -3227,38 +3227,105 @@ function bgmFor() {
 // ------------------------------------------------------------
 var PAL = [["#a52", "#22f"], ["#333", "#c84"], ["#222", "#888"], ["#963", "#486"], ["#ddd", "#a63"], ["#fc3", "#c33"], ["#642", "#3a8"], ["#f9c", "#c6f"], ["#999", "#875"], ["#222", "#26c"], ["#c63", "#fb3"], ["#333", "#e8e"], ["#eee", "#668"]];
 
-function person(x, y, pal, d, f, sh) {
-  var P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  // 2020/08 ひとの えを ふやした
-  if (sh == 1) P = ["XXXXXXXX", "XXXXXXXX", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  if (sh == 2) P = ["........", "..XXXX..", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "..BBBB..", "..B..B..", "........"];
-  if (sh == 3) P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", ".XSSSSX.", "XBBBBBBX", "XBBBBBBX", ".BBBBBB.", "..B..B.."];
-  if (sh == 4) P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", ".XXXXXX.", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  if (d == 0) P[2] = ".XESSEX.";
-  if (d == 1) P[2] = ".XXXXXX.";
-  if (d == 2) P[2] = ".XESSSX.";
-  if (d == 3) P[2] = ".XSSSEX.";
-  if (f) { if (sh == 2) P[6] = ".B....B."; else P[7] = ".B....B."; }
-  // 2021/01 ver2.4 りんかく・かげ・ハイライトを じどうで つける（pix と おなじ やりかた）
-  function pc(c) { return c == "X" ? pal[0] : c == "S" ? "#fca" : c == "E" ? "#000" : pal[1]; }
-  function at(i, j) { return (i < 0 || j < 0 || i >= 8 || j >= 8) ? "." : P[j].charAt(i); }
-  for (var j0 = -1; j0 <= 8; j0++) for (var i0 = -1; i0 <= 8; i0++) {
-    if (at(i0, j0) != ".") continue;
-    var nb = at(i0 - 1, j0) != "." ? at(i0 - 1, j0) : at(i0 + 1, j0) != "." ? at(i0 + 1, j0) : at(i0, j0 - 1) != "." ? at(i0, j0 - 1) : at(i0, j0 + 1);
-    if (nb == ".") continue;
-    g.fillStyle = colMul(pc(nb == "E" ? "S" : nb), 0.45); g.fillRect(x + i0 * 4, y + j0 * 4, 4, 4);
+// ひとの え（リメイク 2026/12）。16×16 の 2とうしんの ドットえを 2ばいで かく（32×32 の マスに おさまる）
+// d: 0した 1うえ 2ひだり 3みぎ  f: あるきの コマ 0/1
+// sh: 0 むらびと 1 ぼうし 2 こども 3 ながい かみ・ドレス 4 としより（はげ・ひげ・ローブ） 5 ゆうしゃ（はちまき・マント）
+// もじ: H かみ  M ぼうし  S はだ  s はだの かげ  E め  C ふく  L ベルト  W えり  B くつ  R はちまき  Y ほうせき  K マント
+var PSPR = {
+  front: [
+    "....HHHHHHHH....", "..HHHHHHHHHHHH..", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    ".HHHSHHSSHHSHHH.", ".HHSSSSSSSSSSHH.", ".HSSSESSSSESSSH.", ".HSSSESSSSESSSH.",
+    "..SSSSSSSSSSSS..", "...SSSSssSSSS...", "..CCCCCWWCCCCC..", ".SCCCCCCCCCCCCS.",
+    ".SCCCCCCCCCCCCS.", "..LLLLLLLLLLLL..", "...CCCC..CCCC...", "...BBBB..BBBB..."],
+  back: [
+    "....HHHHHHHH....", "..HHHHHHHHHHHH..", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    "..HHHHHHHHHHHH..", "...SHHHHHHHHS...", "..CCCCCCCCCCCC..", ".SCCCCCCCCCCCCS.",
+    ".SCCCCCCCCCCCCS.", "..LLLLLLLLLLLL..", "...CCCC..CCCC...", "...BBBB..BBBB..."],
+  side: [
+    "....HHHHHHH.....", "..HHHHHHHHHHH...", ".HHHHHHHHHHHHH..", ".HHHHHHHHHHHHH..",
+    ".HHHHHHHHSHSHH..", ".HHHHHHSSSSSSS..", ".HHHHHSSSSSESS..", ".HHHHHSSSSSESS..",
+    "..HHHHSSSSSSSS..", "...HHHSSSSSs....", "....CCCCWWCC....", "....CCCCCSSC....",
+    "....CCCCCCCC....", "....LLLLLLLL....", "....CCCC.CCC....", "....BBBB.BBB...."]
+};
+var personCache = {};
+function personGrid(d, f, sh) {
+  var view = d == 0 ? "front" : d == 1 ? "back" : "side";
+  var P = PSPR[view].map(function (r) { return r.split(""); });
+  function set(j, i, c) { if (j >= 0 && j < P.length && i >= 0 && i < 16) P[j][i] = c; }
+  function row(j, s) { P[j] = s.split(""); }
+  // あるきの コマ
+  if (f) {
+    if (view == "side") { row(14, "...CCC...CCC...."); row(15, "..BBB.....BBB..."); row(11, "...SCCCCCCCC...."); }
+    else { row(14, "....CCCCCCCC...."); row(15, "....BBB..BBB...."); row(11, "..CCCCCCCCCCCCS."); row(12, ".SCCCCCCCCCCCC.."); }
   }
-  for (var j = 0; j < 8; j++) for (var i = 0; i < 8; i++) {
-    var c = P[j].charAt(i);
-    if (c == ".") continue;
-    var col = pc(c);
-    if (c != "E") {
-      if (at(i + 1, j) == "." || at(i, j + 1) == ".") col = colMul(col, 0.7);
-      else if (at(i - 1, j) == "." || at(i, j - 1) == ".") col = colMul(col, 1.35);
+  var robe = sh == 3 || sh == 4;
+  if (sh == 1) {   // ぼうし
+    row(0, "...MMMMMMMMMM..."); row(1, "..MMMMMMMMMMMM.."); row(2, "..CCCCCCCCCCCC.."); row(3, "MMMMMMMMMMMMMMMM");
+  }
+  if (sh == 3) {   // ながい かみ
+    for (var j3 = 8; j3 <= 12; j3++) {
+      if (view == "front") { set(j3, 1, "H"); set(j3, 14, "H"); if (j3 <= 9) { set(j3, 2, "H"); set(j3, 13, "H"); } }
+      else if (view == "back") for (var i3 = 2; i3 <= 13; i3++) set(j3, i3, "H");
+      else for (var i4 = 2; i4 <= 4; i4++) set(j3, i4, "H");
     }
-    g.fillStyle = col;
-    g.fillRect(x + i * 4, y + j * 4, 4, 4);
   }
+  if (sh == 4) {   // はげ と ひげ
+    if (view == "side") { row(0, "....SSSSSSS....."); row(1, "..SSSSSSSSSSS..."); row(2, ".HSSSSSSSSSSSS.."); row(3, ".HHSSSSSSSSSSS..");
+      for (var jb = 8; jb <= 10; jb++) for (var ib = 9; ib <= 13; ib++) set(jb, ib, "H"); }
+    else { row(0, "....SSSSSSSS...."); row(1, "..SSSSSSSSSSSS.."); row(2, ".HSSSSSSSSSSSSH."); row(3, ".HHSSSSSSSSSSHH.");
+      if (view == "front") { row(4, ".HHSSSSSSSSSSHH."); for (var jf = 8; jf <= 11; jf++) for (var iff = 4; iff <= 11; iff++) set(jf, iff, "H"); } }
+  }
+  if (robe) {   // ドレス・ローブ（あしは みせない）
+    if (view == "side") { row(13, "....CCCCCCCC...."); row(14, "...CCCCCCCCC...."); row(15, "....BB...BB....."); }
+    else { row(13, "..CCCCCCCCCCCC.."); row(14, "..CCCCCCCCCCCC.."); row(15, "...BB......BB..."); }
+  }
+  if (sh == 5) {   // ゆうしゃ: とがった かみ・はちまき・マント
+    row(0, view == "side" ? "...H.HHHHHH....." : "...H.HHHHHH.H...");
+    if (view == "side") row(3, ".HHHHRRRRRRRR...");
+    else row(3, ".RRRRRRYRRRRRRR.".replace("Y", view == "front" ? "Y" : "R"));
+    for (var jk = 10; jk <= 14; jk++) {
+      if (view == "front") { set(jk, 0, "K"); set(jk, 15, "K"); }
+      else if (view == "back") for (var ik = 1; ik <= 14; ik++) set(jk, ik, "K");
+      else for (var ik2 = 1; ik2 <= 4; ik2++) if (P[jk][ik2] == ".") set(jk, ik2, "K");
+    }
+  }
+  if (sh == 2) {   // こども: からだを みじかく して 2ぎょう したに さげる
+    P.splice(12, 1); P.splice(9, 1);
+    P.unshift("................".split(""), "................".split(""));
+  }
+  if (d == 2) P = P.map(function (r) { return r.slice().reverse(); });
+  return P;
+}
+function person(x, y, pal, d, f, sh) {
+  sh = sh || 0; d = d || 0; f = f ? 1 : 0;
+  var key = pal[0] + pal[1] + d + f + sh, c = personCache[key];
+  if (!c) {
+    c = document.createElement("canvas"); c.width = 36; c.height = 36;
+    var cg = c.getContext("2d");
+    var P = personGrid(d, f, sh);
+    var hair = sh == 1 ? "#4a2c18" : pal[0];
+    var COL = { H: hair, M: pal[0], S: "#f8c898", s: "#d89870", E: "#20182c", C: pal[1], L: colMul(pal[1], 0.55), W: "#f4f4f4", B: "#5a3418", R: "#d83828", Y: "#ffd24a", K: "#b82838" };
+    var at = function (i, j) { return (i < 0 || j < 0 || j >= P.length || i >= 16) ? "." : P[j][i]; };
+    // くろい りんかく（1ドット）
+    cg.fillStyle = "#181020";
+    for (var j0 = -1; j0 <= P.length; j0++) for (var i0 = -1; i0 <= 16; i0++) {
+      if (at(i0, j0) != ".") continue;
+      if (at(i0 - 1, j0) != "." || at(i0 + 1, j0) != "." || at(i0, j0 - 1) != "." || at(i0, j0 + 1) != ".") cg.fillRect(2 + i0 * 2, 2 + j0 * 2, 2, 2);
+    }
+    // いろ。ふちは かげ（みぎした）と ハイライト（ひだりうえ）
+    for (var j = 0; j < P.length; j++) for (var i = 0; i < 16; i++) {
+      var ch = at(i, j); if (ch == ".") continue;
+      var col = COL[ch] || pal[1];
+      if (ch != "E" && ch != "W" && ch != "Y") {
+        if (at(i + 1, j) == "." || at(i, j + 1) == ".") col = colMul(col, 0.72);
+        else if (at(i - 1, j) == "." || at(i, j - 1) == ".") col = colMul(col, 1.25);
+      }
+      cg.fillStyle = col; cg.fillRect(2 + i * 2, 2 + j * 2, 2, 2);
+    }
+    personCache[key] = c;
+  }
+  g.drawImage(c, x - 2, y - 2);
 }
 
 // あしもとの かげ（2021/06 ver2.9）
@@ -3775,7 +3842,7 @@ function draw() {
     if (pet >= 0 && kind != "3d" && (petX != px || petY != py)) shadow((petX - camX) * 32, (petY - camY) * 32 - 4);
     if (pet >= 0 && kind != "3d" && (petX != px || petY != py)) pix((petX - camX) * 32 + 4, (petY - camY) * 32 + 6, SHAPE[ENEMY[pet][7]], { X: ENEMY[pet][8], o: "#fff" }, 2);
     if (kind != "3d") shadow((px - camX) * 32, (py - camY) * 32);
-    if (kind != "3d") person((px - camX) * 32, (py - camY) * 32, PAL[0], dir, walkFrame);
+    if (kind != "3d") person((px - camX) * 32, (py - camY) * 32, PAL[0], dir, walkFrame, 5);
     if (isNight() && kind != "3d") { g.fillStyle = "rgba(0, 0, 50, 0.5)"; g.fillRect(0, 0, 512, 480); }
     if (poison && kind != "3d") { g.fillStyle = "rgba(120, 0, 160, 0.22)"; g.fillRect(0, 0, 512, 480); }   // どく（2021/09）
     if (MAPS[area].theme == "dark") {
