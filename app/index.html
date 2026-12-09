@@ -4447,6 +4447,160 @@ var FIRE16 = [
 FIRE16.push(FIRE16[0].map(function (r) { return r.split("").reverse().join(""); }));
 var FIRE16_BASE = ["...kBBroorBBk...", "..pkBBBkkBBBkp..", ".qppkBBBBBBkppq.", ".pqpppkkkkpppqp."];
 var FIRE_COL = { r: "#e84a18", o: "#ff9a20", y: "#ffe060", w: "#fff8c0", k: "#4a2a14", B: "#8a5428", p: "#7a7a88", q: "#b0b0c0" };
+// まちの ランプ（リメイク）: てつの はしらに ガラスの ランタン。よるは ひかりを のせる（drawLampGlow）
+var lampCv = null;
+function drawLamp(X, Y) {
+  if (!lampCv) {
+    lampCv = document.createElement("canvas"); lampCv.width = 32; lampCv.height = 32;
+    var q = lampCv.getContext("2d");
+    var P = ["......kkkk......", ".....kmmmmk.....", "....kmllllmk....", "....kgwyyogk....", "....kgyyyogk....", "....kgyyoogk....", "....kgoooogk....", "....kmmmmmmk....",
+      ".....kkmmkk.....", "......kmlk......", "......kmlk......", "......kmlk......", "......kmlk......", ".....kkmlkk.....", "....kmmmmmmk....", "....kkkkkkkk...."];
+    var C = { k: "#14101c", m: "#3a3848", l: "#6a6880", g: "#c89030", w: "#fffce0", y: "#ffe070", o: "#ffb040" };
+    for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) { var c = P[j].charAt(i); if (c != ".") { q.fillStyle = C[c]; q.fillRect(i * 2, j * 2, 2, 2); } }
+  }
+  g.drawImage(lampCv, X, Y);
+  var fl = 0.18 + 0.06 * Math.sin(frame / 9 + X * 0.1);   // ほのおが すこし ゆれる
+  g.fillStyle = "rgba(255,220,120," + fl + ")"; g.fillRect(X + 10, Y + 6, 12, 8);
+}
+function drawLampGlow(X, Y) {
+  var r = 46 + 3 * Math.sin(frame / 9 + X * 0.1), gl = g.createRadialGradient(X + 16, Y + 10, 2, X + 16, Y + 10, r);
+  gl.addColorStop(0, "rgba(255,210,120,0.55)"); gl.addColorStop(0.4, "rgba(255,180,90,0.18)"); gl.addColorStop(1, "rgba(255,160,80,0)");
+  g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = gl; g.fillRect(X + 16 - r, Y + 10 - r, r * 2, r * 2); g.restore();
+  g.drawImage(lampCv, 8, 4, 16, 12, X + 8, Y + 4, 16, 12);   // ランタンは くらく しない
+}
+
+// ダンジョンの タイル（リメイク）: かべは したが ゆかなら「かお」（れんが・いわはだ）、それいがいは「うえ」。ゆかには かべの かげ
+var DUN = {
+  tower: { cap: ["#302a36", "#24202a", "#423a4a"], face: ["#7a7080", "#665e6e", "#9a92a2", "#2e2834"], floor: ["#6a6470", "#625c68", "#7e7884", "#46404c"] },
+  cave: { cap: ["#3c2c20", "#2c2016", "#52402e"], face: ["#7a5a3a", "#64482e", "#9a7650", "#2e2014"], floor: ["#5a4632", "#523e2c", "#6e5840", "#3a2c1e"] },
+  shrine: { cap: ["#3a3460", "#2a2648", "#4e4878"], face: ["#7a78a8", "#64628e", "#a4a2cc", "#2a2850"], floor: ["#46407a", "#3e386c", "#5a5494", "#2a2652"] }
+};
+var dunCache = {};
+function dunCv(key, fn) {
+  if (!dunCache[key]) { var c = document.createElement("canvas"); c.width = 32; c.height = 32; var q = c.getContext("2d"); fn(function (i, j, w, h, col) { q.fillStyle = col; q.fillRect(i * 2, j * 2, w * 2, h * 2); }, q); dunCache[key] = c; }
+  return dunCache[key];
+}
+function dunFloor(kind, v, sh) {   // v: もよう 0〜3、sh: 1=うえに かべ 2=ひだりに かべ
+  var C = DUN[kind].floor;
+  return dunCv(kind + "F" + v + "_" + sh, function (P, q) {
+    var R = bbRand(v * 31 + kind.length * 7 + 5), i, j;
+    if (kind == "tower") {
+      for (j = 0; j < 2; j++) for (i = 0; i < 2; i++) { var sc = ((i + j + v) & 1) ? C[0] : C[1]; P(i * 8, j * 8, 8, 8, C[3]); P(i * 8, j * 8, 7, 7, sc); P(i * 8, j * 8, 7, 1, C[2]); P(i * 8, j * 8, 1, 7, C[2]); }
+      if (v == 3) { P(3, 10, 2, 1, C[3]); P(5, 11, 1, 2, C[3]); P(6, 13, 1, 1, C[3]); }
+    } else if (kind == "cave") {
+      P(0, 0, 16, 16, C[0]);
+      for (i = 0; i < 9; i++) P(Math.floor(R() * 16), Math.floor(R() * 16), 1, 1, R() < 0.5 ? C[1] : C[2]);
+      if (v & 1) { var rx = 3 + Math.floor(R() * 8), ry = 4 + Math.floor(R() * 8); P(rx, ry + 1, 3, 1, C[3]); P(rx, ry, 3, 1, C[2]); }
+      if (v == 2) { P(9, 3, 4, 1, C[1]); P(2, 12, 3, 1, C[1]); }
+    } else {
+      P(0, 0, 16, 16, C[3]); P(0, 0, 15, 15, C[(v & 1) ? 1 : 0]); P(0, 0, 15, 1, C[2]); P(0, 0, 1, 15, C[2]);
+      P(7, 4, 1, 1, C[2]); P(6, 5, 3, 1, C[2]); P(5, 6, 5, 1, C[2]); P(4, 7, 7, 1, C[2]); P(5, 8, 5, 1, C[1]); P(6, 9, 3, 1, C[1]); P(7, 10, 1, 1, C[1]);
+      P(1, 1, 1, 1, "#c8a040"); P(13, 13, 1, 1, "#8a7028");
+    }
+    q.fillStyle = "rgba(0,0,0,0.38)";
+    if (sh & 1) { q.fillRect(0, 0, 32, 6); q.fillStyle = "rgba(0,0,0,0.18)"; q.fillRect(0, 6, 32, 4); q.fillStyle = "rgba(0,0,0,0.38)"; }
+    if (sh & 2) q.fillRect(0, 0, 4, 32);
+  });
+}
+function dunFace(kind, v) {   // うえ 4ドットは かべの うえ、のこりが かお
+  var C = DUN[kind].face, K = DUN[kind].cap;
+  return dunCv(kind + "W" + v, function (P) {
+    var R = bbRand(v * 17 + kind.length * 3 + 1), i, j;
+    P(0, 0, 16, 4, K[0]); P(0, 0, 16, 1, K[2]); P(0, 3, 16, 1, "#100c14");
+    if (kind == "tower") {
+      for (j = 0; j < 3; j++) for (i = -1; i < 3; i++) { var bx = i * 8 + ((j & 1) ? 4 : 0), bc = ((i + j + v) % 3 == 0) ? C[1] : C[0]; P(bx, 4 + j * 4, 8, 4, C[3]); P(bx, 4 + j * 4, 7, 3, bc); P(bx, 4 + j * 4, 7, 1, C[2]); }
+      P(0, 15, 16, 1, "#1a1620");
+    } else if (kind == "cave") {
+      P(0, 4, 16, 12, C[0]); P(0, 4, 16, 2, C[2]); P(0, 12, 16, 3, C[1]);
+      for (i = 0; i < 3; i++) { var sx = Math.floor(R() * 13), sy = 6 + Math.floor(R() * 6); P(sx, sy, 3 + Math.floor(R() * 3), 1, C[3]); P(sx, sy - 1, 2, 1, C[2]); }
+      for (i = 0; i < 16; i += 2) P(i, 15, 1 + (i * 7 + v) % 2, 1, C[3]);
+    } else {
+      for (j = 0; j < 2; j++) for (i = -1; i < 2; i++) { var sx2 = i * 8 + ((j & 1) ? 4 : 0); P(sx2, 4 + j * 6, 8, 6, C[3]); P(sx2, 4 + j * 6, 7, 5, ((i + j) & 1) ? C[1] : C[0]); P(sx2, 4 + j * 6, 7, 1, C[2]); }
+      P(0, 6, 16, 1, "#c8a040"); P(0, 15, 16, 1, "#1a1836");
+    }
+  });
+}
+function dunCap(kind, m) {   // m: 1=うえ 2=ひだり 4=みぎ が ゆか
+  var K = DUN[kind].cap;
+  return dunCv(kind + "C" + m, function (P) {
+    P(0, 0, 16, 16, K[0]);
+    if (kind == "tower") { for (var j = 0; j < 16; j += 8) for (var i = 0; i < 16; i += 8) { P(i, j, 8, 1, K[1]); P(i, j, 1, 8, K[1]); P(i + 1, j + 1, 6, 1, K[2]); } }
+    else if (kind == "cave") { var R = bbRand(m * 13 + 3); for (var t = 0; t < 7; t++) { var x = Math.floor(R() * 14), y = Math.floor(R() * 14); P(x, y, 3, 2, K[1]); P(x, y, 2, 1, K[2]); } }
+    else { P(4, 4, 8, 8, K[1]); P(5, 5, 6, 6, K[0]); P(7, 7, 2, 2, K[2]); }
+    if (m & 1) { P(0, 0, 16, 1, "#100c14"); P(0, 1, 16, 1, K[2]); }
+    if (m & 2) P(0, 0, 1, 16, "#100c14");
+    if (m & 4) P(15, 0, 1, 16, "#100c14");
+  });
+}
+function dunStairs(kind, up) {
+  var C = DUN[kind].face, F = DUN[kind].floor;
+  return dunCv(kind + (up ? "U" : "D"), function (P) {
+    if (up) {
+      P(0, 0, 16, 16, F[3]);
+      for (var s = 0; s < 4; s++) { var y = 12 - s * 4, x = s * 3; P(x, y, 16 - x, 4, C[1]); P(x, y, 16 - x, 1, C[2]); P(x, y + 3, 16 - x, 1, C[3]); }
+      P(0, 0, 1, 16, "#100c14");
+    } else {
+      P(0, 0, 16, 16, F[0]); P(1, 1, 14, 14, "#0a0810");
+      for (var d = 0; d < 4; d++) { var dy = 2 + d * 3, dw = 12 - d * 2; P(2 + d, dy, dw, 2, rgbStr(rgbMul(hexRGB(C[0]), 0.9 - d * 0.2))); P(2 + d, dy, dw, 1, rgbStr(rgbMul(hexRGB(C[2]), 0.9 - d * 0.2))); }
+    }
+  });
+}
+function dunExit(kind) {
+  var C = DUN[kind].face;
+  return dunCv(kind + "E", function (P) {
+    P(0, 0, 16, 16, DUN[kind].floor[0]);
+    P(2, 1, 12, 15, C[3]); P(3, 2, 10, 14, C[1]);
+    P(4, 3, 8, 13, "#fff0b0"); P(5, 4, 6, 12, "#fffadc"); P(4, 3, 8, 1, "#ffe080");
+    P(6, 8, 4, 1, "#c89030"); P(5, 9, 6, 1, "#c89030"); P(7, 10, 2, 3, "#c89030");   // うえむきの やじるし
+  });
+}
+function drawDun(kind, t, mx, my, X, Y) {
+  var rows = MAPS[area].rows, H = rows.length, W = rows[0].length;
+  function wall(x, y) { return x < 0 || y < 0 || x >= W || y >= H || rows[y].charAt(x) == "#"; }
+  var v = (mx * 7 + my * 13) & 3, wv = (frame >> 4) & 1;
+  if (t == "#") {
+    if (!wall(mx, my + 1)) g.drawImage(dunFace(kind, v & 1), X, Y);
+    else g.drawImage(dunCap(kind, (wall(mx, my - 1) ? 0 : 1) | (wall(mx - 1, my) ? 0 : 2) | (wall(mx + 1, my) ? 0 : 4)), X, Y);
+    return true;
+  }
+  g.drawImage(dunFloor(kind, v, (wall(mx, my - 1) ? 1 : 0) | (wall(mx - 1, my) ? 2 : 0)), X, Y);
+  if (t == "U" || t == "D") { g.drawImage(dunStairs(kind, t == "U"), X, Y); return true; }
+  if (t == "E") { g.drawImage(dunExit(kind), X, Y); return true; }
+  if (t == "i") {   // いやしの いずみ
+    var FC = DUN[kind].face;
+    g.fillStyle = "#100c14"; g.beginPath(); g.ellipse(X + 16, Y + 18, 14, 11, 0, 0, 7); g.fill();
+    g.fillStyle = FC[2]; g.beginPath(); g.ellipse(X + 16, Y + 17, 13, 10, 0, 0, 7); g.fill();
+    g.fillStyle = "#2a6ad0"; g.beginPath(); g.ellipse(X + 16, Y + 18, 10, 7, 0, 0, 7); g.fill();
+    g.fillStyle = "#5aa8f0"; g.beginPath(); g.ellipse(X + 15, Y + 17, 7, 4, 0, 0, 7); g.fill();
+    g.fillStyle = "#e0f4ff"; g.fillRect(X + 9 + wv * 8, Y + 15, 4, 2); g.fillRect(X + 19 - wv * 6, Y + 20, 2, 2);
+    return true;
+  }
+  if (t == "S") {   // スイッチ（もとと おなじく flags & 64 で いろが かわる）
+    var on = !(flags & 64);
+    g.fillStyle = "#100c14"; g.fillRect(X + 6, Y + 18, 20, 10);
+    g.fillStyle = "#6a6470"; g.fillRect(X + 7, Y + 19, 18, 8); g.fillStyle = "#8a8490"; g.fillRect(X + 7, Y + 19, 18, 2);
+    g.fillStyle = "#100c14"; g.fillRect(X + 14, Y + (on ? 6 : 12), 4, on ? 14 : 8);
+    g.fillStyle = on ? "#e8b040" : "#7a7480"; g.fillRect(X + 15, Y + (on ? 7 : 13), 2, on ? 12 : 6);
+    g.fillStyle = "#100c14"; g.fillRect(X + 12, Y + (on ? 3 : 9), 8, 6); g.fillStyle = on ? "#ff4040" : "#666"; g.fillRect(X + 13, Y + (on ? 4 : 10), 6, 4);
+    return true;
+  }
+  if (t == "K" || t == "L") {   // とびら。K は flags & 64 で ひらく、L は quest & 128 で カギが みどりに なる（もとと おなじ）
+    var FC2 = DUN[kind].face, open = t == "K" && (flags & 64);
+    g.fillStyle = "#100c14"; g.fillRect(X + 2, Y + 1, 28, 31);
+    g.fillStyle = FC2[2]; g.fillRect(X + 3, Y + 2, 26, 30);
+    if (open) { g.fillStyle = "#0a0810"; g.fillRect(X + 7, Y + 6, 18, 26); g.fillStyle = "#5a3a1e"; g.fillRect(X + 7, Y + 6, 4, 26); }
+    else {
+      g.fillStyle = "#5a3a1e"; g.fillRect(X + 7, Y + 6, 18, 26); g.fillStyle = "#7a5228"; for (var pl = 0; pl < 3; pl++) g.fillRect(X + 8 + pl * 6, Y + 6, 4, 26);
+      g.fillStyle = "#3a3440"; g.fillRect(X + 7, Y + 11, 18, 3); g.fillRect(X + 7, Y + 24, 18, 3);
+      var lc = t == "L" && (quest & 128) ? "#3c3" : "#fc3";
+      g.fillStyle = "#100c14"; g.fillRect(X + 11, Y + 14, 10, 10); g.fillStyle = lc; g.fillRect(X + 12, Y + 15, 8, 8); g.fillStyle = "#100c14"; g.fillRect(X + 15, Y + 17, 2, 4);
+    }
+    return true;
+  }
+  if (t == "B") { if (bossDead == 0) pix(X - 2, Y + 1, SHAPE[8], { X: "#e33", o: "#ff6" }, 3); return true; }
+  if (t == "Z") { if (kind == "cave" ? !(flags & 2) : !(flags & 4)) pix(X - 2, Y + 1, kind == "cave" ? SHAPE[9] : SHAPE[16], kind == "cave" ? { X: "#3c6", o: "#ff6" } : { X: "#c6a", o: "#ff6" }, 3); return true; }
+  return t == ".";
+}
 var fireBaseCv = null;
 function drawBonfire(X, Y) {
   var fl = (frame >> 2) % 3, glow = 0.30 + ((frame >> 1) % 4) * 0.04;
@@ -4500,7 +4654,7 @@ function drawTile(t, X, Y, kind) {
     var neonT = kind == "town" && MAPS[area].theme == "neon";
     if (kind == "town" && (t == "l" || t == "b") && !neonT) {   // ランプ と たきびは まえの えを つちの うえに
       ntTile(kind, ".", X, Y);
-      if (t == "l") pix(X, Y, LAMP8, { X: "#444", L: wv ? "#fe8" : "#fc3", h: "#fff" }, 4);
+      if (t == "l") drawLamp(X, Y);   // リメイクの ランプ
       else drawBonfire(X, Y);   // リメイクの たきび
       return;
     }
@@ -4701,7 +4855,7 @@ function draw() {
         var mx = x + camX, my = y + camY;
         if (mx < 0 || my < 0 || mx >= W || my >= H) continue;
         var tch = rows[my].charAt(mx);
-        drawTile(tch, x * 32, y * 32, kind);
+        if (!((kind == "cave" || kind == "shrine" || kind == "tower") && drawDun(kind, tch, mx, my, x * 32, y * 32))) drawTile(tch, x * 32, y * 32, kind);   // リメイク: ダンジョン
         if ((tch == "w" && kind == "field") || (tch == "~" && kind == "town" && MAPS[area].theme != "neon")) drawShore(mx, my, x * 32, y * 32);   // リメイク: なみうちぎわ
       }
     }
@@ -4724,6 +4878,10 @@ function draw() {
     if (kind != "3d") shadow((px - camX) * 32, (py - camY) * 32);
     if (kind != "3d") person((px - camX) * 32, (py - camY) * 32, PAL[0], dir, walkFrame, 5);
     if (isNight() && kind != "3d") { g.fillStyle = "rgba(0, 0, 50, 0.5)"; g.fillRect(0, 0, 512, 480); }
+    if (isNight() && kind == "town" && MAPS[area].theme != "neon") for (var ly2 = 0; ly2 < 15; ly2++) for (var lx2 = 0; lx2 < 16; lx2++) {   // リメイク: よるの ランプの ひかり
+      var lmx = lx2 + camX, lmy = ly2 + camY;
+      if (lmx >= 0 && lmy >= 0 && lmx < W && lmy < H && rows[lmy].charAt(lmx) == "l") drawLampGlow(lx2 * 32, ly2 * 32);
+    }
     if (poison && kind != "3d") { g.fillStyle = "rgba(120, 0, 160, 0.22)"; g.fillRect(0, 0, 512, 480); }   // どく（2021/09）
     if (MAPS[area].theme == "dark") {
       g.fillStyle = "rgba(0, 0, 40, 0.55)"; g.fillRect(0, 0, 512, 480);
