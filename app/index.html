@@ -3447,9 +3447,9 @@ var SHAPE24 = [
   sym([   // 8 とうのぬし
     "..y.........", "..yy........", "...yy...XXXX", "....yyhXXXXX", ".....hXXXXXX", ".....XXyyXXX", ".....XXyeXXX", ".....XXXXXXX", "......XoXeee", "...hhhXXXXXX",
     "..hXXXXXXXXX", ".hXXXXXXXXrr", "hXXXXXXXXXrr", "XXXX.XXXXXXX", "XXx..xXXXXXX", "oo...xXXXXXX", ".....xXXX.xX", ".....XXXx...", "....oXXXx...", "....oooxx..."]),
-  [   // 9 りゅう
-    "..............x.........", ".............xXx.....x..", "............xXXXx...xXx.", "....xx.....xXXXXXx.xXXXx", "...hXXh...xXXXXXXXxXXXXx", "..hXoeXh..XXXXXXXXXXXXx.", ".hXXXXXXh..xxXXXXXXXXx..", "hXXXXXXXXh...xXXXXXXx...", "eXXXXXXXXXh...xXXXXx....", ".ooeXXXXXXXh..hXXXx.....",
-    "..o.oxXXXXXXhhXXXXh.....", "......xXXXXXXXXXXXXh....", ".......XXyyyXXXXXXXXh...", ".......XyyyyyXXXXXXXXhh.", "......xXyyyyyXXXXXXXXXXh", "......XXXyyyXXXxXXXXXXXx", ".....xXX.xXXXXx..xxXXXx.", ".....XX...XXXX.....xx...", "....oxo..oxXo...........", "........................"],
+  [   // 9 りゅう（よこむき。くび・つばさ・しっぽ）
+    "..............xx........", "............xxXXx.......", "...........xXXXXXx......", "..........xXXXXXXXx.....", ".........xXXxXXxXXXx....", "..hhh...xXXx.XXx.XXXx...", ".hXXXh..XXx..XXx..xXXx..", "hXoeXXh.Xx...Xx....xXx..", "XXXXXXXhXh...X......xx..", "eooXXXXXXXh..........x..",
+    ".o.oxXXXXXXhhhhh........", "......xXXXXXXXXXXh......", "......xXXyyyyyXXXXh.....", ".......XyyyyyyyXXXXh...h", ".......XXyyyyyXXXXXXhhXX", "........XXXXXXXXxXXXXXXx", "........xXXx..xXXx..xxx.", "........XXx....XXx......", ".......oxo....oxXo......", "........................"],
   sym([   // 10 ミミック
     "............", "..hhhhhhhhhh", ".hXXXXXXXXXX", ".XyXXXXXXXXX", ".XyXXXeeXXXX", ".XyXXXeoXXXX", ".xyyyyyyyyyy", ".eoeoeoeoeoe", ".eerrrrrrrrr", ".eeerrrrrrre",
     ".eoeoeoeoeoe", ".yyyyyyyyyyy", ".XyXXXXXXXXX", ".XyXXXXXXyyy", ".XyXXXXXXyke", ".XyXXXXXXyyy", ".XyXXXXXXXXX", ".xyxxxxxxxxx", "..xxxxxxxxxx", "............"]),
@@ -3497,6 +3497,58 @@ function pix24(x, y, P, cols, s) {
     }
     g.fillStyle = col; px(i2, j2);
   }
+}
+
+// せんとうの まもの（リメイク）: 24×20 を Scale2x で 2かい ひろげて 96×80 に し、2px の ドットで かく（192×160）
+// ななめの せんが なめらかに なる。うえから したへの グラデーション・ふちの かげと ハイライトも つける
+function scale2x(P) {
+  var H = P.length, W = P[0].length, out = [];
+  function at(i, j) { return (i < 0 || j < 0 || i >= W || j >= H) ? "." : P[j][i]; }
+  for (var j = 0; j < H; j++) {
+    var r0 = [], r1 = [];
+    for (var i = 0; i < W; i++) {
+      var E = at(i, j), B = at(i, j - 1), D = at(i - 1, j), F = at(i + 1, j), Hh = at(i, j + 1);
+      r0.push(D == B && B != F && D != Hh ? D : E); r0.push(B == F && B != D && F != Hh ? F : E);
+      r1.push(D == Hh && D != B && Hh != F ? D : E); r1.push(Hh == F && D != Hh && B != F ? F : E);
+    }
+    out.push(r0, r1);
+  }
+  return out;
+}
+var bmCache = {};
+function battleMon(x, y, n, base) {
+  var ck = n + base, c = bmCache[ck];
+  if (!c) {
+    var P = scale2x(scale2x(SHAPE24[n].map(function (r) { return r.split(""); })));
+    var H = P.length, W = P[0].length;
+    function at(i, j) { return (i < 0 || j < 0 || i >= W || j >= H) ? "." : P[j][i]; }
+    function solid(i, j) { return at(i, j) != "."; }
+    c = document.createElement("canvas"); c.width = W * 2 + 8; c.height = H * 2 + 8;
+    var cg = c.getContext("2d");
+    var C = { X: base, x: colMul(base, 0.62), h: colMul(base, 1.3) };
+    for (var mk in MCOL) C[mk] = MCOL[mk];
+    cg.fillStyle = "#120c18";   // りんかく（2ドット ぶん）
+    for (var j0 = -2; j0 < H + 2; j0++) for (var i0 = -2; i0 < W + 2; i0++) {
+      if (solid(i0, j0)) continue;
+      var near = 0;
+      for (var dy = -2; dy <= 2 && !near; dy++) for (var dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && solid(i0 + dx, j0 + dy)) { near = 1; break; }
+      if (near) cg.fillRect(4 + i0 * 2, 4 + j0 * 2, 2, 2);
+    }
+    for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
+      var ch = at(i, j); if (ch == ".") continue;
+      var col = C[ch] || base;
+      if (ch == "X" || ch == "x" || ch == "h") {
+        var f = 1.16 - 0.32 * (j / H);   // うえは あかるく したは くらく
+        if (!solid(i + 1, j) || !solid(i, j + 1) || !solid(i + 2, j + 2)) f *= 0.74;   // みぎしたの ふちは かげ
+        else if (!solid(i - 1, j) || !solid(i, j - 1) || !solid(i - 2, j - 2)) f *= 1.22;   // ひだりうえの ふちは ひかり
+        f += ((i + j) & 1) ? 0.012 : -0.012;   // いちまつの ディザで だんさを めだたなく
+        col = colMul(col, Math.round(f * 40) / 40);
+      }
+      cg.fillStyle = col; cg.fillRect(4 + i * 2, 4 + j * 2, 2, 2);
+    }
+    bmCache[ck] = c;
+  }
+  g.drawImage(c, x - 4, y - 4);
 }
 
 function wrapText(t) {
@@ -4308,7 +4360,7 @@ function draw() {
       for (var dy = 158; dy < 262; dy += 2) for (var dx = 158; dx < 462; dx += 2) if (((dx + dy) >> 1) % 2 == 0) { g.fillStyle = colMul("#3a3", ((dx * 7 + dy * 3) >> 1) % 5 == 0 ? 0.88 : 1.1); g.fillRect(dx, dy, 1, 1); }
     }
     if (isNight() && battleBg == "field") { g.fillStyle = "rgba(0,0,50,0.5)"; g.fillRect(158, 48, 304, 214); }   // よるの せんとう（2021/06）
-    if (!enemyGone && !(fxBlink > 0 && (frame & 2))) pix(214, 72, SHAPE[en[7]], { X: en[8], o: "#fff" }, 16, 8);   // りんかくは 8px（2021/06）
+    if (!enemyGone && !(fxBlink > 0 && (frame & 2))) battleMon(214, 72, en[7], en[8]);   // リメイク: こまかい ドットえ   // りんかくは 8px（2021/06）
     statusBox(8, 8);
     if (pet >= 0) {
       box(8, 146, 136, 72);
