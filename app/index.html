@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <title>キャンバスクエスト</title>
 <style>
-body { background:#000; color:#fff; margin:0; text-align:center; font-family:monospace; }
-canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; height:auto; margin-top:10px; border:4px solid #333; }
-#wrap { display:flex; justify-content:center; align-items:center; gap:20px; flex-wrap:wrap; margin-top:10px; }
+/* リメイク（2026/12）: 16ビット JRPG ふうの がめんの まわり */
+body { background:#05061a radial-gradient(ellipse at 50% 30%, #1a2160 0%, #05061a 70%) fixed; color:#fff; margin:0; text-align:center; font-family:"MS Gothic", "Osaka-Mono", monospace; font-weight:bold; }
+canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; height:auto; margin-top:10px; border:6px solid #f2f2ff; border-radius:12px; box-shadow:0 0 0 3px #0a1250, 0 10px 40px rgba(0,0,0,.7); background:#000; }
+#wrap { display:flex; justify-content:center; align-items:center; gap:24px; flex-wrap:wrap; margin-top:16px; }
 #wrap canvas { margin-top:0; }
-.side { width:190px; text-align:left; font-size:14px; color:#bbb; line-height:1.6; }
-.side h3 { font-size:14px; color:#fc0; margin:0 0 8px; letter-spacing:.1em; }
+.side { width:190px; text-align:left; font-size:14px; color:#dde; line-height:1.6; padding:14px 16px; border:3px solid #f2f2ff; border-radius:10px; background:linear-gradient(#22349c, #0a1250); box-shadow:0 0 0 2px #0a1250, 3px 5px 0 rgba(0,0,16,.5); text-shadow:2px 2px 0 #000018; }
+.side h3 { font-size:15px; color:#ffd24a; margin:0 0 8px; letter-spacing:.1em; }
 .side dl { margin:0; }
 .side dt { color:#fff; font-weight:bold; margin-top:10px; }
 .side dd { margin:0 0 0 12px; }
-.side input { width:150px; }
+.side input { width:150px; accent-color:#ffd24a; }
 </style>
 </head>
 <body>
@@ -72,6 +73,26 @@ canvas { image-rendering:pixelated; width:768px; height:720px; max-width:100%; h
 
 var cv = document.getElementById("c");
 var g = cv.getContext("2d");
+
+// ---- リメイク（2026/12）: 16ビット JRPG ふうの みため。ゲームの しょりは かえない ----
+// もじ: ドットの ような ゴシック（Windows の MS ゴシックが あれば それ）
+var UIFONT = '"MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", monospace';
+// あかるい もじには くろい かげを つけて、ウィンドウの うえで よみやすく する
+(function () {
+  var rawFill = g.fillText;
+  g.fillText = function (t, x, y, mw) {
+    var c = this.fillStyle;
+    if (typeof c == "string" && c.charAt(0) == "#" && c.length == 7) {
+      var lum = parseInt(c.substr(1, 2), 16) * 0.3 + parseInt(c.substr(3, 2), 16) * 0.59 + parseInt(c.substr(5, 2), 16) * 0.11;
+      if (lum > 110) {
+        this.fillStyle = "#000018";
+        if (mw === undefined) rawFill.call(this, t, x + 2, y + 2); else rawFill.call(this, t, x + 2, y + 2, mw);
+        this.fillStyle = c;
+      }
+    }
+    if (mw === undefined) rawFill.call(this, t, x, y); else rawFill.call(this, t, x, y, mw);
+  };
+})();
 
 var mode = "title";   // title, map, cmd, status, shop, inn, battle, ending
 var area = "townA";
@@ -1028,6 +1049,23 @@ function myEquips() {
   return it;
 }
 
+// リメイク: ながい リストは ページを わける。←→ で ページを かえる（↑↓は いままでどおり ぜんたいを まわる）
+function pgKey(k, cur, len, size) {
+  if (len <= size || (k != "ArrowLeft" && k != "ArrowRight")) return cur;
+  var pages = Math.ceil(len / size), p = Math.floor(cur / size);
+  p = k == "ArrowLeft" ? (p + pages - 1) % pages : (p + 1) % pages;
+  sfx("cur");
+  return Math.min(len - 1, p * size + cur % size);
+}
+function pgStart(cur, size) { return Math.floor(cur / size) * size; }
+function pgDraw(x, y, cur, len, size) {
+  if (len <= size) return;
+  g.fillStyle = "#aaa";
+  g.fillText("◀ " + (Math.floor(cur / size) + 1) + "/" + Math.ceil(len / size) + " ▶", x, y);
+  g.fillStyle = "#fff";
+}
+var PG_ITEM = 7, PG_BITEM = 4, PG_EQUIP = 7, PG_SELL = 8;
+
 // ver0.9 の ダメージの けいさん。もう つかっていない？
 function calcDamageOld(a, d) {
   var x = a - d;
@@ -1375,7 +1413,7 @@ document.onkeydown = function (e) {
               quest = quest | 2;
               msg("おお、むすめからの てがみか。\nありがとう。これを もっていきなされ。", "talk");
               if (zeitaku < 9) { zeitaku++; msg("ぜいたくやくそうを もらった！", "chest"); }
-              else msg("ぜいたくやくそうを もらったが、\nもう もてない。");
+              else msg("もちものが いっぱいで\nぜいたくやくそうを もらえなかった。");   // リメイク: もとは「もらったが、もう もてない」
             }
             else { msg("ぶきや ぼうぐは かっただけでは つよくならん。", "talk"); msg("そうびの コマンドで みにつけるんじゃ。"); }
           }
@@ -1463,6 +1501,7 @@ document.onkeydown = function (e) {
           msg("じめんを ほると、ふるい つぼが でてきた！", "chest", "shake");
           msg("1500 ゴールドを てにいれた！");
           if (zeitaku < 9) { zeitaku++; msg("ぜいたくやくそうも はいっていた。"); }
+          else msg("ぜいたくやくそうも はいっていたが、\nもちものが いっぱいで もてない。");   // リメイク: もとは なにも でなかった
         }
         else if (!ch || (chests >> ch.id) & 1) msg("とくに なにも みつからなかった。");
         else if (ch.k == "locked" && !(quest & 128)) msg("たからばこには カギが かかっている。");
@@ -1519,6 +1558,7 @@ document.onkeydown = function (e) {
     var its = myItems();
     if (k == "ArrowUp") { isel = (isel + its.length - 1) % its.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % its.length; sfx("cur"); }
+    isel = pgKey(k, isel, its.length, PG_ITEM);
     if (k == "B") mode = "map";
     if (k == "A") {
       sfx("ok");
@@ -1582,6 +1622,7 @@ document.onkeydown = function (e) {
     var eqs = myEquips();
     if (k == "ArrowUp") { isel = (isel + eqs.length - 1) % eqs.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % eqs.length; sfx("cur"); }
+    isel = pgKey(k, isel, eqs.length, PG_EQUIP);
     if (k == "B") mode = "map";
     if (k == "A") {
       sfx("ok");
@@ -1898,6 +1939,7 @@ document.onkeydown = function (e) {
     var sl2 = sellList();
     if (k == "ArrowUp") { sel = (sel + sl2.length) % (sl2.length + 1); sfx("cur"); }
     if (k == "ArrowDown") { sel = (sel + 1) % (sl2.length + 1); sfx("cur"); }
+    sel = pgKey(k, sel, sl2.length + 1, PG_SELL);   // さいごの「やめる」も かぞえる
     if (k == "B" || (k == "A" && sel == sl2.length)) { mode = "shopmenu"; sel = 0; ask("ほかに なにか ありますか？"); }
     else if (k == "A") {
       sfx("buy");
@@ -1942,6 +1984,7 @@ document.onkeydown = function (e) {
     var bits2 = myItems();
     if (k == "ArrowUp") { isel = (isel + bits2.length - 1) % bits2.length; sfx("cur"); }
     if (k == "ArrowDown") { isel = (isel + 1) % bits2.length; sfx("cur"); }
+    isel = pgKey(k, isel, bits2.length, PG_BITEM);
     if (k == "B") bItem = 0;
     if (k == "A") {
       sfx("ok");
@@ -2254,25 +2297,25 @@ function drawCard(c, x, y, w, h, hidden) {
   g.fillStyle = c.s == 1 || c.s == 2 ? "#d22" : "#111";
   var rk = c.r == 1 ? "A" : c.r == 11 ? "J" : c.r == 12 ? "Q" : c.r == 13 ? "K" : String(c.r);
   g.fillText(rk, x + 6, y + 6);
-  g.font = "bold 30px monospace";
+  g.font = "bold 30px " + UIFONT;
   g.fillText(SUITS[c.s], x + w / 2 - 14, y + h / 2 - 10);
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
 }
 
 function drawGame() {
   g.fillStyle = "#064"; g.fillRect(0, 0, 512, 480);
-  g.fillStyle = "#fc0"; g.font = "bold 22px monospace";
+  g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT;
   g.fillText(game == "slot" ? "スロット" : game == "poker" ? "ポーカー" : game == "bj" ? "ブラックジャック" : "モンスターレース", 24, 16);
-  g.font = "18px monospace"; g.fillStyle = "#fff";
+  g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff";
   g.fillText("コイン " + coins, 340, 18);
   g.fillText("かけきん ◀ " + BETS[bet] + " ▶", 24, 360);
   if (game == "slot") {
     for (var i = 0; i < 3; i++) {
       g.fillStyle = "#fff"; g.fillRect(84 + i * 120, 80, 104, 120);
       g.strokeStyle = gs == 1 && i == reelStop ? "#fc0" : "#000"; g.lineWidth = 4; g.strokeRect(84 + i * 120, 80, 104, 120);
-      g.fillStyle = SLOTCOL[reels[i]]; g.font = "bold 40px monospace";
+      g.fillStyle = SLOTCOL[reels[i]]; g.font = "bold 40px " + UIFONT;
       g.fillText(SLOT[reels[i]], 84 + i * 120 + (SLOT[reels[i]].length > 1 ? 14 : 32), 116);
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
     }
     g.fillStyle = "#cfc";
     for (var j = 0; j < 6; j++) g.fillText(SLOT[j] + " 3つ ×" + SLOTPAY[j], 40 + (j % 3) * 150, 230 + (j >> 1 >> 0) * 0 + Math.floor(j / 3) * 28);
@@ -2287,9 +2330,9 @@ function drawGame() {
     if (gs == 1) { g.fillStyle = gsel == 5 ? "#fc0" : "#fff"; g.fillText((gsel == 5 ? "▶ " : "　") + "くばる", 380, 214); }
     g.fillStyle = "#cfc";
     var pt = [["ロイヤル", 250], ["ストフラ", 50], ["4カード", 25], ["フルハウス", 9], ["フラッシュ", 6], ["ストレート", 4], ["3カード", 3], ["2ペア", 2], ["Jいじょうペア", 1]];
-    g.font = "16px monospace";
+    g.font = "bold 16px " + UIFONT;
     for (var j2 = 0; j2 < pt.length; j2++) g.fillText(pt[j2][0] + " ×" + pt[j2][1], 24 + (j2 % 3) * 160, 250 + Math.floor(j2 / 3) * 28);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
   }
   if (game == "bj") {
     g.fillStyle = "#fff";
@@ -2306,10 +2349,10 @@ function drawGame() {
       g.fillStyle = r % 2 ? "#6a3" : "#5a2"; g.fillRect(150, ly, 340, 52);
       g.fillStyle = "#fff"; g.fillRect(470, ly, 4, 52);
       g.fillStyle = gs == 0 && gsel == r ? "#fc0" : "#fff";
-      g.font = "16px monospace";
+      g.font = "bold 16px " + UIFONT;
       g.fillText((gsel == r ? "▶" : "　") + RACERS[r][0], 4, ly + 6);
       g.fillText("×" + RACERS[r][1], 40, ly + 28);
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
       var sh = SHAPE[ENEMY[RACERS[r][2]][7]];
       var col = ENEMY[RACERS[r][2]][8];
       pix(150 + rPos[r] * 0.3, ly + 8, sh, { X: col, o: "#fff" }, 3);
@@ -2664,7 +2707,7 @@ function mgEnd() {
     var g2 = Math.floor(mgScore / 2); if (g2 > 500) g2 = 500;
     gold = (gold + g2) & 0xFFFF;
     msg("スコア " + mgScore + "！ " + g2 + "ゴールドを もらった。", "chest");
-    if (mgScore > 0 && (!mgHi[k] || mgScore > mgHi[k])) { mgHi[k] = mgScore; if (zeitaku < 9) { zeitaku++; msg("さいこう きろく！\nぜいたくやくそうを もらった。", "chest"); } else msg("さいこう きろく！", "chest"); }
+    if (mgScore > 0 && (!mgHi[k] || mgScore > mgHi[k])) { mgHi[k] = mgScore; if (zeitaku < 9) { zeitaku++; msg("さいこう きろく！\nぜいたくやくそうを もらった。", "chest"); } else { msg("さいこう きろく！", "chest"); msg("もちものが いっぱいで\nぜいたくやくそうを もらえなかった。"); } }   // リメイク: いっぱいの ときの ことばを たした
     return;
   }
   if (from == "well") {
@@ -2699,7 +2742,7 @@ function drawMg() {
       if (ob.k == "rock") { g.fillStyle = "#888"; g.fillRect(ob.x, ob.y, 28, 24); g.fillStyle = "#555"; g.fillRect(ob.x + 4, ob.y + 4, 20, 16); }
       else pix(ob.x + 2, ob.y + 2, SHAPE[k == "boat" ? 12 : 1], { X: k == "boat" ? "#3ad" : "#a6f", o: "#fff" }, 2);
     }
-    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, (mgT >> 3) & 1);
+    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, (mgT >> 3) & 1, 5);
   }
   if (k == "run" || k == "well") {
     g.fillStyle = dark ? "#432" : "#3a3"; g.fillRect(0, 320, 512, 80);
@@ -2707,7 +2750,7 @@ function drawMg() {
     for (var gq = 0; gq < mgObjs.length; gq++) if (mgObjs[gq].k == "gap") g.fillRect(mgObjs[gq].x, 320, mgObjs[gq].w, 80);
     if (!dark) { g.fillStyle = "#fff"; for (var cl = 0; cl < 4; cl++) g.fillRect(((cl * 170) - (mgDist >> 2)) % 600 + 60, 40 + cl * 50, 60, 16); }
     for (var ej = 0; ej < mgObjs.length; ej++) if (mgObjs[ej].k == "en") pix(mgObjs[ej].x, mgObjs[ej].y, SHAPE[0], { X: dark ? "#9bd" : "#4af", o: "#fff" }, 2);
-    if (!(mgInv & 4)) person(96, mgY, PAL[0], 3, mgVy == 0 ? (mgT >> 2) & 1 : 1);
+    if (!(mgInv & 4)) person(96, mgY, PAL[0], 3, mgVy == 0 ? (mgT >> 2) & 1 : 1, 5);
     if (k == "well") { g.fillStyle = "#fff"; g.fillRect(16, 12, 480, 6); g.fillStyle = "#fc3"; g.fillRect(16, 12, Math.floor(480 * (mgDist > 3000 ? 3000 : mgDist) / 3000), 6); }
   }
   if (k == "block") {
@@ -2718,7 +2761,7 @@ function drawMg() {
   }
   if (k == "catch") {
     for (var cj = 0; cj < mgObjs.length; cj++) { var oc = mgObjs[cj]; pix(oc.x, oc.y, SHAPE[0], { X: oc.k == "gold" ? "#fc3" : oc.k == "steel" ? "#bbc" : "#4af", o: "#fff" }, 2); }
-    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, 0);
+    if (!(mgInv & 4)) person(mgX, mgY, PAL[0], 1, 0, 5);
     g.fillStyle = "#a73"; g.fillRect(mgX - 4, mgY + 10, 40, 6);   // かご
   }
   if (k == "whack") {
@@ -2741,12 +2784,12 @@ function drawMg() {
   g.fillText(hearts, 400, 418);
   g.fillStyle = "#aaa"; g.fillText(nm[1] + (mgHi[k] ? "　さいこう " + mgHi[k] : ""), 24, 446);
   if (mgT < 90 && !mgOver) {
-    box(76, 150, 360, 100); g.fillStyle = "#fc0"; g.font = "bold 22px monospace"; g.fillText(nm[1], 100, 170);
-    g.font = "18px monospace"; g.fillStyle = "#fff"; g.fillText(nm[2], 100, 206);
+    box(76, 150, 360, 100); g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT; g.fillText(nm[1], 100, 170);
+    g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff"; g.fillText(nm[2], 100, 206);
   }
   if (mgOver) {
-    box(96, 140, 320, 130); g.fillStyle = "#fc0"; g.font = "bold 22px monospace"; g.fillText(mgClear ? "おわり！" : "ゲームオーバー", 120, 160);
-    g.font = "18px monospace"; g.fillStyle = "#fff"; g.fillText("スコア " + mgScore, 120, 196);
+    box(96, 140, 320, 130); g.fillStyle = "#fc0"; g.font = "bold 22px " + UIFONT; g.fillText(mgClear ? "おわり！" : "ゲームオーバー", 120, 160);
+    g.font = "bold 18px " + UIFONT; g.fillStyle = "#fff"; g.fillText("スコア " + mgScore, 120, 196);
     if ((frame >> 4) & 1) g.fillText("Z で もどる", 120, 232);
   }
 }
@@ -2888,7 +2931,7 @@ function drawDream() {
     g.fillStyle = DP[3]; g.font = "bold 26px serif"; g.fillText(dOver == 1 ? "……あさだ。" : "…………", 196, 170);
     g.font = "18px serif"; if ((frame >> 4) & 1) g.fillText("Z", 250, 230);
   }
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
 }
 
 // ------------------------------------------------------------
@@ -3206,38 +3249,105 @@ function bgmFor() {
 // ------------------------------------------------------------
 var PAL = [["#a52", "#22f"], ["#333", "#c84"], ["#222", "#888"], ["#963", "#486"], ["#ddd", "#a63"], ["#fc3", "#c33"], ["#642", "#3a8"], ["#f9c", "#c6f"], ["#999", "#875"], ["#222", "#26c"], ["#c63", "#fb3"], ["#333", "#e8e"], ["#eee", "#668"]];
 
-function person(x, y, pal, d, f, sh) {
-  var P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  // 2020/08 ひとの えを ふやした
-  if (sh == 1) P = ["XXXXXXXX", "XXXXXXXX", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  if (sh == 2) P = ["........", "..XXXX..", ".XSSSSX.", "..SSSS..", ".BBBBBB.", "..BBBB..", "..B..B..", "........"];
-  if (sh == 3) P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", ".XSSSSX.", "XBBBBBBX", "XBBBBBBX", ".BBBBBB.", "..B..B.."];
-  if (sh == 4) P = ["..XXXX..", ".XXXXXX.", ".XSSSSX.", ".XXXXXX.", ".BBBBBB.", "SBBBBBBS", "..BBBB..", "..B..B.."];
-  if (d == 0) P[2] = ".XESSEX.";
-  if (d == 1) P[2] = ".XXXXXX.";
-  if (d == 2) P[2] = ".XESSSX.";
-  if (d == 3) P[2] = ".XSSSEX.";
-  if (f) { if (sh == 2) P[6] = ".B....B."; else P[7] = ".B....B."; }
-  // 2021/01 ver2.4 りんかく・かげ・ハイライトを じどうで つける（pix と おなじ やりかた）
-  function pc(c) { return c == "X" ? pal[0] : c == "S" ? "#fca" : c == "E" ? "#000" : pal[1]; }
-  function at(i, j) { return (i < 0 || j < 0 || i >= 8 || j >= 8) ? "." : P[j].charAt(i); }
-  for (var j0 = -1; j0 <= 8; j0++) for (var i0 = -1; i0 <= 8; i0++) {
-    if (at(i0, j0) != ".") continue;
-    var nb = at(i0 - 1, j0) != "." ? at(i0 - 1, j0) : at(i0 + 1, j0) != "." ? at(i0 + 1, j0) : at(i0, j0 - 1) != "." ? at(i0, j0 - 1) : at(i0, j0 + 1);
-    if (nb == ".") continue;
-    g.fillStyle = colMul(pc(nb == "E" ? "S" : nb), 0.45); g.fillRect(x + i0 * 4, y + j0 * 4, 4, 4);
+// ひとの え（リメイク 2026/12）。16×16 の 2とうしんの ドットえを 2ばいで かく（32×32 の マスに おさまる）
+// d: 0した 1うえ 2ひだり 3みぎ  f: あるきの コマ 0/1
+// sh: 0 むらびと 1 ぼうし 2 こども 3 ながい かみ・ドレス 4 としより（はげ・ひげ・ローブ） 5 ゆうしゃ（はちまき・マント）
+// もじ: H かみ  M ぼうし  S はだ  s はだの かげ  E め  C ふく  L ベルト  W えり  B くつ  R はちまき  Y ほうせき  K マント
+var PSPR = {
+  front: [
+    "....HHHHHHHH....", "..HHHHHHHHHHHH..", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    ".HHHSHHSSHHSHHH.", ".HHSSSSSSSSSSHH.", ".HSSSESSSSESSSH.", ".HSSSESSSSESSSH.",
+    "..SSSSSSSSSSSS..", "...SSSSssSSSS...", "..CCCCCWWCCCCC..", ".SCCCCCCCCCCCCS.",
+    ".SCCCCCCCCCCCCS.", "..LLLLLLLLLLLL..", "...CCCC..CCCC...", "...BBBB..BBBB..."],
+  back: [
+    "....HHHHHHHH....", "..HHHHHHHHHHHH..", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.", ".HHHHHHHHHHHHHH.",
+    "..HHHHHHHHHHHH..", "...SHHHHHHHHS...", "..CCCCCCCCCCCC..", ".SCCCCCCCCCCCCS.",
+    ".SCCCCCCCCCCCCS.", "..LLLLLLLLLLLL..", "...CCCC..CCCC...", "...BBBB..BBBB..."],
+  side: [
+    "....HHHHHHH.....", "..HHHHHHHHHHH...", ".HHHHHHHHHHHHH..", ".HHHHHHHHHHHHH..",
+    ".HHHHHHHHSHSHH..", ".HHHHHHSSSSSSS..", ".HHHHHSSSSSESS..", ".HHHHHSSSSSESS..",
+    "..HHHHSSSSSSSS..", "...HHHSSSSSs....", "....CCCCWWCC....", "....CCCCCSSC....",
+    "....CCCCCCCC....", "....LLLLLLLL....", "....CCCC.CCC....", "....BBBB.BBB...."]
+};
+var personCache = {};
+function personGrid(d, f, sh) {
+  var view = d == 0 ? "front" : d == 1 ? "back" : "side";
+  var P = PSPR[view].map(function (r) { return r.split(""); });
+  function set(j, i, c) { if (j >= 0 && j < P.length && i >= 0 && i < 16) P[j][i] = c; }
+  function row(j, s) { P[j] = s.split(""); }
+  // あるきの コマ
+  if (f) {
+    if (view == "side") { row(14, "...CCC...CCC...."); row(15, "..BBB.....BBB..."); row(11, "...SCCCCCCCC...."); }
+    else { row(14, "....CCCCCCCC...."); row(15, "....BBB..BBB...."); row(11, "..CCCCCCCCCCCCS."); row(12, ".SCCCCCCCCCCCC.."); }
   }
-  for (var j = 0; j < 8; j++) for (var i = 0; i < 8; i++) {
-    var c = P[j].charAt(i);
-    if (c == ".") continue;
-    var col = pc(c);
-    if (c != "E") {
-      if (at(i + 1, j) == "." || at(i, j + 1) == ".") col = colMul(col, 0.7);
-      else if (at(i - 1, j) == "." || at(i, j - 1) == ".") col = colMul(col, 1.35);
+  var robe = sh == 3 || sh == 4;
+  if (sh == 1) {   // ぼうし
+    row(0, "...MMMMMMMMMM..."); row(1, "..MMMMMMMMMMMM.."); row(2, "..CCCCCCCCCCCC.."); row(3, "MMMMMMMMMMMMMMMM");
+  }
+  if (sh == 3) {   // ながい かみ
+    for (var j3 = 8; j3 <= 12; j3++) {
+      if (view == "front") { set(j3, 1, "H"); set(j3, 14, "H"); if (j3 <= 9) { set(j3, 2, "H"); set(j3, 13, "H"); } }
+      else if (view == "back") for (var i3 = 2; i3 <= 13; i3++) set(j3, i3, "H");
+      else for (var i4 = 2; i4 <= 4; i4++) set(j3, i4, "H");
     }
-    g.fillStyle = col;
-    g.fillRect(x + i * 4, y + j * 4, 4, 4);
   }
+  if (sh == 4) {   // はげ と ひげ
+    if (view == "side") { row(0, "....SSSSSSS....."); row(1, "..SSSSSSSSSSS..."); row(2, ".HSSSSSSSSSSSS.."); row(3, ".HHSSSSSSSSSSS..");
+      for (var jb = 8; jb <= 10; jb++) for (var ib = 9; ib <= 13; ib++) set(jb, ib, "H"); }
+    else { row(0, "....SSSSSSSS...."); row(1, "..SSSSSSSSSSSS.."); row(2, ".HSSSSSSSSSSSSH."); row(3, ".HHSSSSSSSSSSHH.");
+      if (view == "front") { row(4, ".HHSSSSSSSSSSHH."); for (var jf = 8; jf <= 11; jf++) for (var iff = 4; iff <= 11; iff++) set(jf, iff, "H"); } }
+  }
+  if (robe) {   // ドレス・ローブ（あしは みせない）
+    if (view == "side") { row(13, "....CCCCCCCC...."); row(14, "...CCCCCCCCC...."); row(15, "....BB...BB....."); }
+    else { row(13, "..CCCCCCCCCCCC.."); row(14, "..CCCCCCCCCCCC.."); row(15, "...BB......BB..."); }
+  }
+  if (sh == 5) {   // ゆうしゃ: とがった かみ・はちまき・マント
+    row(0, view == "side" ? "...H.HHHHHH....." : "...H.HHHHHH.H...");
+    if (view == "side") row(3, ".HHHHRRRRRRRR...");
+    else row(3, ".RRRRRRYRRRRRRR.".replace("Y", view == "front" ? "Y" : "R"));
+    for (var jk = 10; jk <= 14; jk++) {
+      if (view == "front") { set(jk, 0, "K"); set(jk, 15, "K"); }
+      else if (view == "back") for (var ik = 1; ik <= 14; ik++) set(jk, ik, "K");
+      else for (var ik2 = 1; ik2 <= 4; ik2++) if (P[jk][ik2] == ".") set(jk, ik2, "K");
+    }
+  }
+  if (sh == 2) {   // こども: からだを みじかく して 2ぎょう したに さげる
+    P.splice(12, 1); P.splice(9, 1);
+    P.unshift("................".split(""), "................".split(""));
+  }
+  if (d == 2) P = P.map(function (r) { return r.slice().reverse(); });
+  return P;
+}
+function person(x, y, pal, d, f, sh) {
+  sh = sh || 0; d = d || 0; f = f ? 1 : 0;
+  var key = pal[0] + pal[1] + d + f + sh, c = personCache[key];
+  if (!c) {
+    c = document.createElement("canvas"); c.width = 36; c.height = 36;
+    var cg = c.getContext("2d");
+    var P = personGrid(d, f, sh);
+    var hair = sh == 1 ? "#4a2c18" : pal[0];
+    var COL = { H: hair, M: pal[0], S: "#f8c898", s: "#d89870", E: "#20182c", C: pal[1], L: colMul(pal[1], 0.55), W: "#f4f4f4", B: "#5a3418", R: "#d83828", Y: "#ffd24a", K: "#b82838" };
+    var at = function (i, j) { return (i < 0 || j < 0 || j >= P.length || i >= 16) ? "." : P[j][i]; };
+    // くろい りんかく（1ドット）
+    cg.fillStyle = "#181020";
+    for (var j0 = -1; j0 <= P.length; j0++) for (var i0 = -1; i0 <= 16; i0++) {
+      if (at(i0, j0) != ".") continue;
+      if (at(i0 - 1, j0) != "." || at(i0 + 1, j0) != "." || at(i0, j0 - 1) != "." || at(i0, j0 + 1) != ".") cg.fillRect(2 + i0 * 2, 2 + j0 * 2, 2, 2);
+    }
+    // いろ。ふちは かげ（みぎした）と ハイライト（ひだりうえ）
+    for (var j = 0; j < P.length; j++) for (var i = 0; i < 16; i++) {
+      var ch = at(i, j); if (ch == ".") continue;
+      var col = COL[ch] || pal[1];
+      if (ch != "E" && ch != "W" && ch != "Y") {
+        if (at(i + 1, j) == "." || at(i, j + 1) == ".") col = colMul(col, 0.72);
+        else if (at(i - 1, j) == "." || at(i, j - 1) == ".") col = colMul(col, 1.25);
+      }
+      cg.fillStyle = col; cg.fillRect(2 + i * 2, 2 + j * 2, 2, 2);
+    }
+    personCache[key] = c;
+  }
+  g.drawImage(c, x - 2, y - 2);
 }
 
 // あしもとの かげ（2021/06 ver2.9）
@@ -3266,6 +3376,10 @@ function colMul(c, f) {
 // りんかく（からだの いろを くらく）・みぎしたの かげ・ひだりうえの ハイライトを じどうで つける（2021/01 ver2.4）
 function pix(x, y, P, cols, s, th) {   // th: りんかくの ふとさ（2021/06）。ないときは 1マスぶん
   var H = P.length, W = P[0].length;
+  if (W == 24) {
+    if (s == 2) { pix24(x - 3, y - 4, P, cols, 1.25); return; }   // マップの うえ（1マス）では すこし おおきく
+    pix24(x, y, P, cols, s / 2); return;
+  }   // リメイクの まもの（よこ 24）は はんぶんの おおきさの ドットで かく
   if (!th) th = s;
   function at(i, j) { return (i < 0 || j < 0 || i >= W || j >= H) ? "." : P[j].charAt(i); }
   var edge = colMul(cols.X || cols.o || "#888", 0.45);
@@ -3312,6 +3426,101 @@ var SHAPE = [
   ["....XXXX....", "..XXXoXoXX..", ".XXXXXXXXXX.", "XXXXXXXXXXXX", "XX.XXXXXX.XX", "XX.XXXXXX.XX", "...XXXXXX...", "..XXXXXXXX..", ".XXXXXXXXXX.", "XXXXXXXXXXXX"]
 ];
 
+// ------------------------------------------------------------
+// まものの え（リメイク 2026/12）。24×20 の ドットえ。SHAPE の ばんごうと おおきさ（よこ 12 → 24）を いれかえる
+// もじ: X からだ（ENEMY の いろ）  x からだの かげ  h からだの ハイライト
+//       o しろ  e くろ（め・くち）  r あか  y きいろ  k こげちゃ  m はがね  w みず  v なみ
+// sym(): ひだり はんぶん（12もじ）を かがみうつしに する。みぎがわの h は X に（ひかりは ひだりうえ から）
+//        strip: ひだりの なんれつを うつさないか（つえ・たて など かたほうだけの もの）
+// ------------------------------------------------------------
+function sym(half, strip) {
+  return half.map(function (r) {
+    var right = "";
+    for (var i = 11; i >= 0; i--) { var c = i < (strip || 0) ? "." : r.charAt(i); right += c == "h" ? "X" : c; }
+    return r + right;
+  });
+}
+var MCOL = { o: "#ffffff", e: "#201828", r: "#e03040", y: "#ffd040", k: "#5a3418", m: "#8890a8", w: "#2a5ad0", v: "#9adcff" };
+var SHAPE24 = [
+  sym([   // 0 ゼリー（ひらたい まるい かたまり。ふちから たれる）
+    "............", "............", "............", "............", "......hhhhhh", "....hhXXXXXX", "...hXXhhXXXX", "..hXXhoXXXXX", "..XXXhXXXXXX", ".hXXXXXXXXXX",
+    ".XXXXXXeXXXX", "hXXXXXXeXXXX", "XXXXXXXXXXXX", "XXXXXXXXXXXX", "XXXXXXXXXXXX", "xXXXXXXXXXXX", "xxXXXXXXXXXX", ".xxxXXxxXXXx", "..xx.xx.xxxx", "..x....x.x.."]),
+  sym([   // 1 こうもり
+    "............", "X.......X...", "XX......XX..", "XXX.....XXX.", "XXXX...hXXXX", "XXXXX.hXXXXX", "XXXXXXXXXooX", "XXXXXXXXXoeX", "xXXXXXXXXXXX", "xxXXxXXXXXXX",
+    ".xXXxXXXXeoe", ".x.XxXXXXXXX", "...x.xXXXXXX", ".....xxXXXXX", ".......xXXXX", "........xXXX", ".........xxX", "...........x", "............", "............"]),
+  sym([   // 2 いしの きょじん
+    "............", "......hhhhhh", ".....hXXXXXX", ".....XXXXXXX", ".....XXooXXX", ".....XXoeXXX", ".....xXXXxxx", "..hhhhxxxxxx", ".hXXXXXXXXXX", "hXXXXXXXxXXX",
+    "XXXXxXXXXXXX", "XXXXXXXXXXxX", "XXXx.XXXXXXX", "xXXx.XXXxXXX", ".xx..XXXXXXX", ".....xXXXxxx", ".....XXXX...", ".....XXXX...", "....hXXXXx..", "....xxxxxx.."]),
+  [   // 3 へび
+    "........................", "...............hhhh.....", "..............hXXXXX....", ".............hXXooXXX...", ".............XXXoeXXXX..", ".............XXXXXXXXXX.", "..............xXXXXeee.r", "...............xXXXX..r.", "..............hXXXx.....", ".............hXXXx......",
+    "......hhhhhhXXXXx.......", "....hhXXXXXXXXXx........", "...hXXyyyyXXXXXXXx......", "..hXXXXXXXXXXXXXXXx.....", "..XXXxxxxxxxxXXXXXXx....", ".hXXx.......hXXXXXXX....", ".XXXXhhhhhhhXXXXXXXx....", ".xXXXXXXXXXXXXXXXXx.....", "..xxxXXXXXXXXXXxxx......", "......xxxxxxxxx........."],
+  [   // 4 きつね
+    "........................", "...x.x..................", "..xXxXx.................", "..XXXXXh................", ".hXoeXXXh...............", "hXXXXXXXXh..............", "eXXXXXXXXXh...........hh", ".ooXXXXXXXXhhhhhhh...hXX", "..XXXXXXXXXXXXXXXXh.hXXX", "...xXXXXXXXXXXXXXXXhXXXo",
+    "....oooXXXXXXXXXXXXXXXo.", "....oooXXXXXXXXXXXXXXo..", ".....ooXXXXXXXXXXXXXx...", "......XXxXXXXXXXXxXX....", "......XX.xXXxxxxXx.XX...", "......XX..XX....XX..X...", "......XX..XX....XX..X...", ".....xXX.xXX...xXX.xX...", ".....ee..ee....ee..ee...", "........................"],
+  sym([   // 5 ほね
+    "............", "........hhhh", ".......hXXXX", "......hXXXXX", "......XeeXXX", "......XeeXXX", "......XXXXXe", ".......XeXeX", "........XXXX", "....XX...XXX",
+    "...XXXXXXeXX", "..XX...XXeXX", "..X...XXXXXX", "..X....eXeXe", "..X.....XXXX", "..m......XXX", ".........X.X", "........XX..", ".......XX...", "......XXX..."]),
+  sym([   // 6 よろいむし
+    "..x.........", "...x......Xh", "....x.....XX", ".....x...hXX", "......hhXXXX", ".....hXooXXX", ".....XXoeXXX", "....hXXXXXXx", "..xhXXXXXXXe", ".x.XXXhhXXXe",
+    "x..XXhXXXXXe", "...XXXXXXXXe", "..xXXXXXXXXe", ".x.XXXXXXXXe", "x..xXXXXXXXe", "...xXXXXXXXe", "..x.xXXXXXXe", ".x...xxXXXXe", "x.....xxxxxx", "............"]),
+  sym([   // 7 め
+    "............", "........hhhh", "......hhXXXX", ".....hXXXXXX", "....hXXooooo", "...hXXoooooo", "...XXooorrrr", "..hXoooreeee", "..XXoorreeee", "..XXoorreeoe",
+    "..XXoorreeee", "..XXooorrree", "...XXoooorrr", "...xXXoooooo", "....xXXXXXXX", "....x.xXXXXX", "...x..x.xXXx", "..x..x...x..", "..x..x...x..", ".....x......"]),
+  sym([   // 8 とうのぬし
+    "..y.........", "..yy........", "...yy...XXXX", "....yyhXXXXX", ".....hXXXXXX", ".....XXyyXXX", ".....XXyeXXX", ".....XXXXXXX", "......XoXeee", "...hhhXXXXXX",
+    "..hXXXXXXXXX", ".hXXXXXXXXrr", "hXXXXXXXXXrr", "XXXX.XXXXXXX", "XXx..xXXXXXX", "oo...xXXXXXX", ".....xXXX.xX", ".....XXXx...", "....oXXXx...", "....oooxx..."]),
+  [   // 9 りゅう（よこむき。くび・つばさ・しっぽ）
+    "..............xx........", "............xxXXx.......", "...........xXXXXXx......", "..........xXXXXXXXx.....", ".........xXXxXXxXXXx....", "..hhh...xXXx.XXx.XXXx...", ".hXXXh..XXx..XXx..xXXx..", "hXoeXXh.Xx...Xx....xXx..", "XXXXXXXhXh...X......xx..", "eooXXXXXXXh..........x..",
+    ".o.oxXXXXXXhhhhh........", "......xXXXXXXXXXXh......", "......xXXyyyyyXXXXh.....", ".......XyyyyyyyXXXXh...h", ".......XXyyyyyXXXXXXhhXX", "........XXXXXXXXxXXXXXXx", "........xXXx..xXXx..xxx.", "........XXx....XXx......", ".......oxo....oxXo......", "........................"],
+  sym([   // 10 ミミック
+    "............", "..hhhhhhhhhh", ".hXXXXXXXXXX", ".XyXXXXXXXXX", ".XyXXXeeXXXX", ".XyXXXeoXXXX", ".xyyyyyyyyyy", ".eoeoeoeoeoe", ".eerrrrrrrrr", ".eeerrrrrrre",
+    ".eoeoeoeoeoe", ".yyyyyyyyyyy", ".XyXXXXXXXXX", ".XyXXXXXXyyy", ".XyXXXXXXyke", ".XyXXXXXXyyy", ".XyXXXXXXXXX", ".xyxxxxxxxxx", "..xxxxxxxxxx", "............"]),
+  sym([   // 11 はち
+    "............", "......x.....", ".......x....", "..oo....x...", ".oooo..hXXXX", "oooooohXXXXX", "ooooooXXeeXX", ".ooooXXXeeXX", "..oo.XXXXXXX", "......xyyyyy",
+    ".....hyyyyyy", ".....kkkkkkk", ".....yyyyyyy", ".....kkkkkkk", "......yyyyyy", ".......kkkkk", "........yyyy", ".........kkk", "..........kk", "...........k"]),
+  [   // 12 うみへび
+    "........................", ".........hhhh...........", ".....y..hXXXXh..y.......", ".....yyhXXXXXXhyy.......", "......yXXooXXXXy........", "......XXXoeXXXXXh.......", "......XXXXXXXXXXXh......", ".......xXXXXXeeeeeX.....", "........xXXXXoXoXoX.....", ".........xXXXXXXXx......",
+    "..........XXXXXx........", "..........hXXXXX........", "...........XXXXXh.......", "...........hXXXXX.......", "...hh.......XXXXXh...hh.", "..hXXh......hXXXXX..hXXh", ".hXyyXh....hXXXXXX.hXyyX", "wwwwwwwwwwwwwwwwwwwwwwww", "wvwwwwvwwwwwvwwwwwvwwwww", "........................"],
+  sym([   // 13 ミイラ
+    "............", ".......hhhhh", "......hXXXXX", "......XxXXXX", "......XXXxxx", "......XrrXXX", "......XxxXXX", ".......XXXXx", "...hhhhXXXXX", "..hXXxxXXxXX",
+    ".hXXXXXXXXXX", ".XXxXXXxxXXX", ".XX.XXXXXXXx", ".XX.xXXXXXXX", ".xx.XXXxXXXX", "..x.XXXXXxXX", "....XxXXXX..", "....XXXXX...", "....XXXXx...", "...xxxxx...."]),
+  sym([   // 14 まほうつかい（つえは ひだりだけ）
+    "y...........", "yy.......hhh", ".y......hXXX", ".k.....hXXXX", ".k.....XXXXX", ".k....hXXeee", ".k....XXeeye", ".k....XXeeee", ".k...hXXXeee", ".k...XXXXXXX",
+    ".koohXXXXXyX", ".k..XXXXXXyX", ".k.hXXXXXXyX", ".k.XXXXXXXyX", ".k.XXXXXXXyX", ".khXXXXXXXyX", ".kXXXXXXXXyX", ".kXXXXXXXXyX", ".xxxxxxxxxxx", "............"], 4),
+  sym([   // 15 がいこつきし（たては ひだりだけ）
+    "............", "........mmmm", ".......mmmmm", "......mmmXXX", "......mmXeeX", "......mmXeeX", "......mmXXXe", ".......mXeXe", "........XXXX", ".....mmmmmmm",
+    "yyyy.mmmmXmm", "ymmy.mmmmXmm", "ymry.mmmmmmm", "ymmy.mmmmXmm", "yyyy.mmmmmmm", ".yy..xmmmmmm", "......mmm...", "......XXX...", "......mmm...", ".....mmmm..."], 5),
+  sym([   // 16 ほこらの ばんにん
+    ".....y......", ".....yy.y.yy", ".....yyyyyyy", "......hXXXXX", "......XXXXXX", "x.....XrrXXX", "xx....XXXXXX", "xXx...XXeeee", "xXXx..hXXXXX", "xXXXxhXXXXXX",
+    "xXXXXXXXyXXX", ".xXXXXXyyyXX", "..xXXXXXyXXX", "...xXXXXXXXX", "....XXXXXXXX", "....XXXXXXXX", "...hXXXXXXXX", "...XXXXXXXXX", "..xxxxxxxxxx", "............"])
+];
+// ながさが ちがう ぎょうが あっても くずれないように 24もじに そろえる
+SHAPE24 = SHAPE24.map(function (P) { return P.map(function (r) { return (r + "........................").substring(0, 24); }); });
+for (var s24 = 0; s24 < SHAPE24.length; s24++) SHAPE[s24] = SHAPE24[s24];
+// 24×20 の まものを かく。くろい りんかく・かげ・ハイライト。s が はんぱでも すきまが でないように まるめる
+function pix24(x, y, P, cols, s) {
+  var H = P.length, W = 24;
+  var base = cols.X || "#888";
+  var C = { X: base, x: colMul(base, 0.62), h: colMul(base, 1.3) };
+  for (var mk in MCOL) C[mk] = MCOL[mk];
+  function at(i, j) { return (i < 0 || j < 0 || i >= W || j >= H) ? "." : P[j].charAt(i); }
+  function px(i, j) { var x0 = Math.round(x + i * s), y0 = Math.round(y + j * s); g.fillRect(x0, y0, Math.round(x + (i + 1) * s) - x0, Math.round(y + (j + 1) * s) - y0); }
+  g.fillStyle = "#181020";
+  for (var j = -1; j <= H; j++) for (var i = -1; i <= W; i++) {
+    if (at(i, j) != ".") continue;
+    if (at(i - 1, j) != "." || at(i + 1, j) != "." || at(i, j - 1) != "." || at(i, j + 1) != ".") px(i, j);
+  }
+  for (var j2 = 0; j2 < H; j2++) for (var i2 = 0; i2 < W; i2++) {
+    var c = at(i2, j2); if (c == ".") continue;
+    var col = C[c] || base;
+    if (c == "X") {
+      if (at(i2 + 1, j2) == "." || at(i2, j2 + 1) == ".") col = C.x;
+      else if (at(i2 - 1, j2) == "." || at(i2, j2 - 1) == ".") col = C.h;
+    }
+    g.fillStyle = col; px(i2, j2);
+  }
+}
+
 function wrapText(t) {
   var lines = [];
   var parts = t.split("\n");
@@ -3331,12 +3540,41 @@ function wrapText(t) {
   return lines;
 }
 
+// ウィンドウ（リメイク）: こんいろの グラデーション＋まるい しろわく＋かげ
+function rrect(x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+// リメイク 2: はんとうめいの くろ＋ほそい うすはいいろの わく（ゲーム ぜんたいで おなじ）
 function box(x, y, w, h) {
-  g.fillStyle = "#000";
-  g.fillRect(x, y, w, h);
-  g.strokeStyle = "#fff";
-  g.lineWidth = 3;
-  g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+  g.save();
+  g.fillStyle = "rgba(0,0,0,0.8)"; rrect(x, y, w, h, 7); g.fill();
+  g.lineWidth = 3; g.strokeStyle = "#e4e4e8"; rrect(x + 3.5, y + 3.5, w - 7, h - 7, 5); g.stroke();
+  g.restore();
+}
+// せんとうの ステータス（リメイク 2）: うえに よこならび。なまえ／H／M／Lv
+function battleStatus() {
+  var cw = 140, n = pet >= 0 ? 2 : 1, w = 16 + cw * n;
+  box(16, 10, w, 120);
+  g.fillStyle = "#e4e4e8"; g.fillRect(23, 44, w - 14, 2);
+  function num(t, x, y) { t = String(t); g.fillText(t, x - g.measureText(t).width, y); }
+  g.fillStyle = dispHp > 0 && dispHp < mhp / 4 ? "#ffa040" : "#fff";   // HPが すくないと だいだいいろ
+  g.fillText(pname, 32, 20);
+  g.fillText("H", 32, 54); num(dispHp, 140, 54);
+  g.fillText("M", 32, 78); num(mp, 140, 78);
+  g.fillText("Lv", 32, 102); num(lv, 140, 102);
+  if (pet >= 0) {
+    var px0 = 32 + cw;
+    g.fillStyle = dispPh > 0 ? "#fff" : "#888";
+    g.font = "bold 16px " + UIFONT; g.fillText(ENEMY[pet][0], px0, 22); g.font = "bold 18px " + UIFONT;
+    g.fillText("H", px0, 54); num(dispPh > 0 ? dispPh : 0, px0 + 108, 54);
+    g.fillText("Lv", px0, 102); num(petLv, px0 + 108, 102);
+  }
+  g.fillStyle = "#fff";
 }
 
 function statusBox(x, y) {
@@ -3540,8 +3778,928 @@ function tile16(kind, key, X, Y) {
   }
   g.drawImage(c, X, Y);
 }
+// ------------------------------------------------------------
+// フィールドと まちの タイル（リメイク 2026/12）。16×16 を 2ばいで かく
+// obj: 1 は「もの」（したに じめんを かき、くろい りんかくを つける）。0 は じめん
+// ------------------------------------------------------------
+var TP = {
+  G: "#4aa040", g: "#6cc050", d: "#2f7a30", l: "#9ad860",            // くさ
+  T: "#1e6a2a", F: "#2e8a36", f: "#58b848", t: "#6a4020",            // き
+  M: "#9a7a52", m: "#6a5034", n: "#c8a878", N: "#f4f4ff", z: "#b8c0e0",   // やま・ゆき
+  W: "#2a5ad0", w: "#3a72e0", v: "#8ad0ff", b: "#1e44a8",            // みず
+  S: "#e8d090", s: "#c8b070", a: "#f6e4b0",                          // すな・いしだたみ
+  B: "#b07838", k: "#6a4020", j: "#d09858",                          // き（いた）
+  R: "#c83a2a", r: "#8a2418", H: "#f0e8d8", h: "#c8b898", D: "#4a2a14", Y: "#ffd040",   // いえ
+  P: "#a8a8b8", p: "#6a6a80", q: "#d8d8e8", E: "#18101c", C: "#60d8f0", c: "#2088b0",   // いし・ガラス
+  U: "#c8a070", u: "#a88050", i: "#dcb888",                          // まちの つち
+  L: "#b05040", x: "#803428", O: "#d8c0a0",                          // れんが
+  o: "#ffffff", e: "#e86090"                                         // はな
+};
+var NT_GRASS = ["GGGGGGGGGGGGGGGG", "GGGGGGGGGGgGGGGG", "GGgGGGGGGgdgGGGG", "GgdgGGGGGGGGGGGG", "GGGGGGGGGGGGGGGG", "GGGGGGGlGGGGGGGG", "GGGGGGGGGGGGGgGG", "GGGGGGGGGGGGgdgG",
+  "GgGGGGGGGGGGGGGG", "gdgGGGGgGGGGGGGG", "GGGGGGgdgGGGGGGG", "GGGGGGGGGGGGGGGG", "GGGGGGGGGGGGGlGG", "GGGlGGGGGGGGGGGG", "GGGGGGGGGGgGGGGG", "GGGGGGGGGgdgGGGG"];
+var NT_WATER = ["WWWWWWWWWWWWWWWW", "WWwwWWWWWWWWWWWW", "WWWWvwWWWWWWWWWW", "WWWWWWWWWWWWWWWW", "WWWWWWWWWWwwWWWW", "WWWWWWWWWWWWvwWW", "WWWWWWWWWWWWWWWW", "WbWWWWWWWWWWWWWW",
+  "WWWWWWwwWWWWWWWW", "WWWWWWWWvwWWWWWW", "WWWWWWWWWWWWWWWW", "WWWWWWWWWWWWWWbW", "WwwWWWWWWWWWWWWW", "WWWvwWWWWWWwwWWW", "WWWWWWWWWWWWWvwW", "WWWWWWWWWWWWWWWW"];
+var NT_BRIDGE = ["WWWWWWWWWWWWWWWW", "WWwwWWWWWWWwwWWW", "kkkkkkkkkkkkkkkk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk",
+  "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "jBBkjBBkjBBkjBBk", "kkkkkkkkkkkkkkkk", "WWWWWWWwwWWWWWWW", "WWWWWWWWWWWWWWWW"];
+var NT_MOUNT = ["................", ".......NN.......", "......NNzN......", ".....NNNzzn.....", ".....nNNzMM.....", "....nnnMMMMm....", "....nnMMMMMm....", "...nnnMMMMMmm...",
+  "...nnMMMMMMMm...", "..nnnMMMMmMMmm..", "..nnMMMMMmmMMm..", ".nnnMMMMMMmMMmm.", ".nnMMMMMMMMMMmm.", "nnnMMMMMMMMMMMmm", "nnMMMMMMMMMMMMmm", "nnMMMMMMMMMMMMmm"];
+var NT_CAVE = NT_MOUNT.map(function (r, j) { return j >= 9 && j <= 15 ? r.substring(0, 5) + (j == 9 ? ".EEEE." : "EEEEEE").replace(/\./g, r.charAt(5)) + r.substring(11) : r; });
+var NT_TREE = ["......ffff......", "....ffFFFFff....", "...fFFFFFFFFf...", "..fFFfFFFFFFFT..", "..fFFFFFFFFFFT..", ".fFFFFFFFFfFFTT.", ".fFFFFFFFFFFFTT.", ".FFFFfFFFFFFTTT.",
+  ".TFFFFFFFFFTTTT.", "..TTFFFFFTTTTT..", "...TTTTTTTTTT...", ".....TTttTT.....", ".......tt.......", ".......tt.......", "......tttt......", "................"];
+function ntSign(icon) {   // かんばん（6ぎょうの え）
+  return ["................", ".jjjjjjjjjjjjjj.", ".jBBBBBBBBBBBBk."].concat(icon, [".jBBBBBBBBBBBBk.", ".kkkkkkkkkkkkkk.", ".......tt.......", ".......tt.......", ".......tt.......", "......tttt......", "................"]);
+}
+var NT = {
+  field: {
+    ".": { P: NT_GRASS }, w0: { P: NT_WATER }, w1: { P: NT_WATER.map(function (r) { return r.substring(4) + r.substring(0, 4); }) }, bridge: { P: NT_BRIDGE },
+    s: { P: ["SSSSSSSSSSSSSSSS", "SSSsSSSSSSSSaSSS", "SSSSSSSSSSSSSSSS", "SSSSSSSaSSSSSSSS", "SaSSSSSSSSSSSsSS", "SSSSSSSSSSSSSSSS", "SSSSSSSSSsSSSSSS", "SSSSSSSSSSSSSSSS",
+      "SSSsSSSSSSSSSSaS", "SSSSSSSSSSSSSSSS", "SSSSSSSaSSSSSSSS", "SSSSSSSSSSSSSSSS", "SaSSSSSSSSSSsSSS", "SSSSSSSSSSSSSSSS", "SSSSSSsSSSSSSSSS", "SSSSSSSSSSSSSSSS"] },
+    f: { obj: 1, P: ["................", "....ffff........", "..ffFFFFff......", ".fFFFFFFFFT.....", ".fFFfFFFFFT.fff.", "fFFFFFFFFFTfFFFf", "fFFFFFFFFTTFFFFF", ".TFFFFFFTTFFFFFT",
+      ".TTFFFFTTTFFFFTT", "..TTTTTT.TFFFTT.", "....tt....TTTT..", "....tt.....tt...", "...ttt.....tt...", "..........ttt...", "................", "................"] },
+    m: { obj: 1, P: NT_MOUNT }, K: { obj: 1, P: NT_CAVE }, X: { obj: 1, P: NT_CAVE },
+    A: { obj: 1, P: ["................", ".....RRRR.......", "....RRRRRR......", "...RRRRRRRR.....", "..RRRRRRRRRR....", ".rrrrrrrrrrrr...", "..HHHHHHHHHH....", "..HYYHHHHYYH.RR.",
+      "..HYYHHHHYYHRRRR", "..HHHHHHHHHrrrrr", "..hHHHDDHHHhHHHH", "..hHHHDDHHHhHYYH", "..hhhhDDhhhhHHHH", "...........hhDhh", "................", "................"] },
+    F: { obj: 1, P: ["......C.........", "......C.........", ".....CCC........", ".....CvC........", ".....CCc...C....", ".....CvC..CCC...", ".....CCc..CvC...", "..C..CvC..CCc...",
+      ".CCC.CCc..CvC...", ".CvC.CvC..CCc...", ".CCc.CCc..CvC...", ".CvCPPPPPPCCcP..", "PPPPPPPPPPPPPPP.", "pppppppppppppppp", "................", "................"] },
+    T: { obj: 1, P: ["......P.PP.P....", "......PPPPPP....", "......qPPPPp....", "......qPEPPp....", "......qPPPPp....", "......qPPPPp....", "......qPPEPp....", ".....qqPPPPpp...",
+      ".....qPPPPPPp...", ".....qPPEPPPp...", ".....qPPPPPPp...", "....qqPPPPPPpp..", "....qPPPEEPPPp..", "....qPPPEEPPPp..", "....pppppppppp..", "................"] },
+    R: { obj: 1, P: [".......YY.......", "......YYYY......", "...pppppppppp...", "..pqqqqqqqqqqp..", "...PPPPPPPPPP...", "...PqPPPPPPqP...", "...PqPPEEPPqP...", "...PqPEEEEPqP...",
+      "...PqPEEEEPqP...", "...PqPEEEEPqP...", "..pppppppppppp..", ".pqqqqqqqqqqqqp.", ".pppppppppppppp.", "................", "................", "................"] },
+    S: { obj: 1, P: ["................", "......qqqq......", ".....qPPPPp.....", ".....qPYYPp.....", ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....",
+      ".....qPPPPp.....", ".....qPPPPp.....", ".....qPPPPp.....", "....qqPPPPpp....", "...qqqqqqqqpp...", "...pppppppppp...", "................", "................"] }
+  },
+  town: {
+    ".": { P: ["UUUUUUUUUUUUUUUU", "UUUUUUUUUUiUUUUU", "UUuUUUUUUUUUUUUU", "UUUUUUUUUUUUUUUU", "UUUUUUiUUUUUUuUU", "UUUUUUUUUUUUUUUU", "UuUUUUUUUUUUUUUU", "UUUUUUUUUuUUUUUU",
+      "UUUUUUUUUUUUUUiU", "UUUiUUUUUUUUUUUU", "UUUUUUUUUUUUUUUU", "UUUUUUUUuUUUUUUU", "UUUUUUUUUUUUUUUU", "UiUUUUUUUUUUUuUU", "UUUUUuUUUUUUUUUU", "UUUUUUUUUUUUUUUU"] },
+    r: { P: ["saaaaSSsaaaaaSSs", "saSSSSSssaSSSSSs", "sSSSSSSssSSSSSSs", "sSSSSSsssSSSSSss", "ssssssssssssssss", "aaaSSsaaaaaaSSsa", "aSSSSssaSSSSSSss", "SSSSSssSSSSSSSsS",
+      "SSSSsssSSSSSSssS", "ssssssssssssssss", "saaaaSSsaaaaaSSs", "saSSSSSssaSSSSSs", "sSSSSSSssSSSSSSs", "sSSSSSsssSSSSSss", "ssssssssssssssss", "aaaSSsaaaaaaSSsa"] },
+    "#": { P: ["OOOOOOOOOOOOOOOO", "LLLLLLLOLLLLLLLL", "LLLLLLLOLLLLLLLL", "xxxxxxxOxxxxxxxx", "OOOOOOOOOOOOOOOO", "LLLOLLLLLLLOLLLL", "LLLOLLLLLLLOLLLL", "xxxOxxxxxxxOxxxx",
+      "OOOOOOOOOOOOOOOO", "LLLLLLLOLLLLLLLL", "LLLLLLLOLLLLLLLL", "xxxxxxxOxxxxxxxx", "OOOOOOOOOOOOOOOO", "LLLOLLLLLLLOLLLL", "LLLOLLLLLLLOLLLL", "xxxOxxxxxxxOxxxx"] },
+    d: { P: ["OOOOOOOOOOOOOOOO", "LLLLxDDDDDDxLLLL", "LLLxDkkkkkkDxLLL", "xxxDkBBBBBBkDxxx", "OOODkBkBBkBkDOOO", "LLLDkBkBBkBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkBkBBkBkDxxx",
+      "OOODkBkBBkBkDOOO", "LLLDkBkBBYBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkBkBBkBkDxxx", "OOODkBkBBkBkDOOO", "LLLDkBkBBkBkDLLL", "LLLDkBkBBkBkDLLL", "xxxDkkkkkkkkDxxx"] },
+    _: { P: ["jjjjjjjjjjjjjjjj", "BBBBBBBBBBBkBBBB", "BBBBBBBBBBBkBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBkBBBBBBBBBBB", "BBBBkBBBBBBBBBBB", "kkkkkkkkkkkkkkkk",
+      "jjjjjjjjjjjjjjjj", "BBBBBBBkBBBBBBBB", "BBBBBBBkBBBBBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBkBB", "BBBBBBBBBBBBBkBB", "kkkkkkkkkkkkkkkk"] },
+    c: { P: ["jjjjjjjjjjjjjjjj", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBBBB", "kkkkkkkkkkkkkkkk", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB",
+      "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "BBBkBBBBBBBkBBBB", "kkkkkkkkkkkkkkkk", "jjjjjjjjjjjjjjjj", "BBBBBBBBBBBBBBBB"] },
+    Q: { P: ["pppppppppppppppp", "pqqqqqqqqqqqqqqp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPYYPPPPPpp", "pqPPPPYYYYPPPPpp",
+      "pqPPPPYYYYPPPPpp", "pqPPPPPYYPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pqPPPPPPPPPPPPpp", "pppppppppppppppp", "pppppppppppppppp"] },
+    f: { P: ["GGGGGGGGGGGGGGGG", "GGeGGGGGGGGYGGGG", "GeYeGGGGGGYoYGGG", "GGeGGGdGGGGYGGGG", "GGdGGGGGGGGdGGGG", "GGGGGGGGeGGGGGGG", "GGGGGGGeoeGGGGGG", "GYGGGGGGeGGGGGeG",
+      "YoYGGGGGdGGGGeYe", "GYGGGGGGGGGGGGeG", "GdGGGGYGGGGGGGdG", "GGGGGYoYGGGGGGGG", "GGGGGGYGGGeGGGGG", "GGeGGGdGGeoeGGGG", "GeYeGGGGGGeGGGGG", "GGeGGGGGGGdGGGGG"] },
+    w0: null, w1: null, bridge: null,   // フィールドと おなじ え（したで いれる）
+    t: { obj: 1, P: NT_TREE },
+    h: { obj: 1, P: ["................", "..ffffffffffff..", ".fFFFfFFFFfFFFF.", ".fFfFFFFfFFFFfT.", ".FFFFFfFFFFFFFT.", ".FFfFFFFFFfFFFT.", ".FFFFFFFfFFFFTT.", ".FfFFFFFFFFfFFT.",
+      ".FFFFfFFFFFFFFT.", ".FFFFFFFFfFFFTT.", ".FFfFFFFFFFFFFT.", ".FFFFFFfFFFFFTT.", ".TFFFFFFFFFFTTT.", ".TTTTTTTTTTTTTT.", "................", "................"] },
+    o: { obj: 1, P: ["..kkkkkkkkkkkk..", ".kBBBBBBBBBBBBk.", "kBBBBBBBBBBBBBBk", "..k..........k..", "..k....kk....k..", "..k....kk....k..", "..k...BBBB...k..", ".qqqqqqqqqqqqqq.",
+      "qPPPPPPPPPPPPPPq", "qPbbbbbbbbbbbbPp", "qPbWWWWwWWWWbbPp", "qPbbbbbbbbbbbbPp", "pPPPPPPPPPPPPPPp", "pPpPPpPPpPPpPPPp", ".pppppppppppppp.", "................"] },
+    k: { obj: 1, P: ["................", "..jjjjjjjjjjjj..", "..jBBBBBBBBBBk..", "..jBkBBBBBBkBk..", "..jBBkBBBBkBBk..", "..jBBBkBBkBBBk..", "..jBBBBkkBBBBk..", "..jBBBBkkBBBBk..",
+      "..jBBBkBBkBBBk..", "..jBBkBBBBkBBk..", "..jBkBBBBBBkBk..", "..jBBBBBBBBBBk..", "..kkkkkkkkkkkk..", "................", "................", "................"] },
+    I: { obj: 1, P: ntSign([".jBBBBBBBBBBBBk.", ".jBEBBBBBBBBBBk.", ".jBEooRRRRRRBBk.", ".jBEEEEEEEEEEBk.", ".jBEBBBBBBBBEBk.", ".jBBBBBBBBBBBBk."]) },
+    W: { obj: 1, P: ntSign([".jBBBBBBBBBBqBk.", ".jBBBBBBBBBqBBk.", ".jBBBBBBBBqBBBk.", ".jBBBYBBBqBBBBk.", ".jBBBBYYqBBBBBk.", ".jBBBEYYBBBBBBk."]) },
+    G: { obj: 1, P: ntSign([".jBBBBPPPPBBBBk.", ".jBBBPqqqqPBBBk.", ".jBBBPqRRqPBBBk.", ".jBBBPqRRqPBBBk.", ".jBBBBPqqPBBBBk.", ".jBBBBBPPBBBBBk."]) }
+  }
+};
+NT.town.w0 = NT.field.w0; NT.town.w1 = NT.field.w1; NT.town.bridge = NT.field.bridge;
+NT.field.B = NT.field.C = NT.field.P = NT.field.A;   // まちの しるしは みな おなじ え
+var ntCache = {};
+function ntPaint(cg, P) {
+  for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) { var c = P[j].charAt(i); if (c == "." || !TP[c]) continue; cg.fillStyle = TP[c]; cg.fillRect(i * 2, j * 2, 2, 2); }
+}
+function ntTile(kind, key, X, Y) {
+  var ck = kind + ":" + key, c = ntCache[ck];
+  if (!c) {
+    var e = NT[kind][key];
+    c = document.createElement("canvas"); c.width = 32; c.height = 32;
+    var cg = c.getContext("2d");
+    if (e.obj) {
+      ntPaint(cg, NT[kind]["."].P);
+      var P = e.P, at = function (i, j) { return (i < 0 || j < 0 || i >= 16 || j >= 16) ? "." : P[j].charAt(i); };
+      cg.fillStyle = "rgba(16,12,8,0.85)";   // くろい りんかく
+      for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) {
+        if (at(i, j) != ".") continue;
+        if (at(i - 1, j) != "." || at(i + 1, j) != "." || at(i, j - 1) != "." || at(i, j + 1) != ".") cg.fillRect(i * 2, j * 2, 2, 2);
+      }
+    }
+    ntPaint(cg, e.P);
+    ntCache[ck] = c;
+  }
+  g.drawImage(c, X, Y);
+}
+function bbRand(seed) { var s = seed; return function () { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
+// ===== せんとうがめん（リメイク 2）: スーファミの 256×240 を 2ばいで かく =====
+// いろの どうぐ
+function hexRGB(c) {
+  if (c.charAt(0) != "#") { var m = c.match(/\d+/g); return [+m[0], +m[1], +m[2]]; }
+  if (c.length == 4) return [parseInt(c.charAt(1), 16) * 17, parseInt(c.charAt(2), 16) * 17, parseInt(c.charAt(3), 16) * 17];
+  return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)];
+}
+function rgbMix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function rgbMul(a, f) { return [Math.min(255, a[0] * f), Math.min(255, a[1] * f), Math.min(255, a[2] * f)]; }
+function rgbStr(a) { return "rgb(" + Math.round(a[0]) + "," + Math.round(a[1]) + "," + Math.round(a[2]) + ")"; }
+var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function bay(x, y) { return (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16; }
+
+// --- まもの: パーツを ベクターで かいて、ドットに おとし、パーツごとに まるみの かげを つける ---
+// d.p(いろ, {r:まるみ, flat:かげなし, clip:[のせる パーツ], line:さかいせん}) で パーツを はじめる（もどりちは パーツばんごう）
+var MON = [
+  { w: 56, h: 44, draw: function (d) {   // 0 ゼリー
+    d.p(d.b, { r: 12 }); d.path("M4 38 Q2 14 28 7 Q54 14 52 38 Q51 43 46 41 Q43 44 38 41 Q33 43 28 41 Q22 44 17 41 Q12 43 9 41 Q4 43 4 38 Z");
+    d.e(12, 41, 3, 3.5); d.e(42, 42, 3, 4);
+    d.p("#ffffff", { flat: true }); d.both(function () { d.e(20, 24, 4.5, 5.5); });
+    d.p("#201828", { flat: true }); d.both(function () { d.e(21, 25.5, 2.2, 3); });
+    d.p("#201828", { flat: true }); d.path("M21 32 Q28 38 35 32 Q28 35 21 32 Z");
+    d.p("#ffffff", { flat: true, line: false }); d.e(15, 15, 4, 2.2, -0.6); d.e(10, 21, 1.5, 1.5);
+  } },
+  { w: 92, h: 56, lift: 22, draw: function (d) {   // 1 こうもり
+    var wg = d.p(d.d, { r: 3 }); d.both(function () { d.path("M38 22 L26 12 L6 6 Q10 18 4 30 Q12 25 16 34 Q21 26 26 36 Q31 29 38 36 Z"); });
+    d.p(d.dd, { r: 1, clip: [wg] }); d.both(function () { d.ln([36, 22, 8, 8], 1.2); d.ln([34, 24, 16, 33], 1.2); d.ln([35, 27, 26, 35], 1.2); });
+    d.p(d.b, { r: 3 }); d.both(function () { d.poly([36, 24, 37, 8, 43, 19]); });
+    d.p(d.b, { r: 8 }); d.e(46, 30, 12, 13);
+    d.p(d.d, { r: 1 }); d.both(function () { d.ln([42, 42, 40, 49], 2); });
+    d.p("#ffd040", { flat: true }); d.both(function () { d.e(41, 26, 3, 2.4, 0.3); });
+    d.p("#c02030", { flat: true }); d.both(function () { d.e(41.5, 26.5, 1.2, 1.4); });
+    d.p("#201828", { flat: true }); d.path("M39 33 Q46 37 53 33 L53 35 Q46 39 39 35 Z");
+    d.p("#ffffff", { flat: true }); d.both(function () { d.poly([40.5, 34, 43.5, 35, 42, 39]); });
+  } },
+  { w: 72, h: 74, draw: function (d) {   // 2 いしの きょじん
+    d.p(d.d, { r: 5 }); d.both(function () { d.poly([20, 52, 34, 52, 34, 70, 20, 71, 18, 62]); });
+    d.p(d.d, { r: 3 }); d.both(function () { d.poly([15, 67, 34, 66, 34, 73, 14, 73]); });
+    var to = d.p(d.b, { r: 9 }); d.poly([16, 22, 56, 22, 64, 36, 58, 56, 14, 56, 8, 36]);
+    var sh = d.p(d.b, { r: 6 }); d.both(function () { d.e(17, 27, 10, 7); });
+    var ar = d.p(d.b, { r: 6 }); d.both(function () { d.poly([9, 28, 18, 28, 18, 46, 13, 58, 3, 55, 1, 40]); });
+    var fi = d.p(d.b, { r: 6 }); d.both(function () { d.e(8, 61, 7, 6.5); });
+    var hd = d.p(d.b, { r: 7 }); d.poly([26, 4, 46, 4, 51, 12, 49, 26, 23, 26, 21, 12]);
+    d.p(d.dd, { r: 1, clip: [to, hd, sh, ar, fi] }); d.ln([30, 30, 34, 38, 30, 46], 1.2); d.ln([47, 28, 44, 35], 1.2); d.ln([40, 48, 46, 53], 1.2); d.ln([40, 6, 42, 11], 1); d.ln([6, 40, 10, 46], 1); d.ln([63, 44, 60, 50], 1);
+    d.p("#ffe060", { flat: true }); d.both(function () { d.poly([26, 13, 33, 14, 33, 17, 26, 16]); });
+    d.p("#201828", { flat: true }); d.poly([30, 21, 42, 21, 41, 23, 31, 23]);
+  } },
+  { w: 72, h: 62, draw: function (d) {   // 3 へび
+    var c0 = d.p(d.b, { r: 6 }); d.e(36, 52, 28, 9);
+    var c1 = d.p(d.b, { r: 6 }); d.e(34, 43, 21, 8);
+    var nk = d.p(d.b, { r: 5 }); d.st("M42 42 Q58 30 50 18", 11);
+    d.p("#e8d878", { r: 3, clip: [nk] }); d.st("M38 42 Q53 30 45 17", 4);
+    d.p("#e8d878", { r: 2, clip: [c0, c1] }); d.e(36, 59, 24, 3); d.e(34, 49, 17, 2.5);
+    var hd = d.p(d.b, { r: 6 }); d.e(44, 14, 12, 8, -0.25);
+    d.p(d.d, { r: 2, clip: [c0, c1, nk, hd] }); d.e(20, 50, 3, 2); d.e(36, 48, 3, 2); d.e(52, 51, 3, 2); d.e(26, 41, 2.5, 1.8); d.e(42, 40, 2.5, 1.8); d.e(53, 29, 2.5, 2); d.e(49, 9, 3, 2); d.e(10, 53, 2.5, 1.8); d.e(62, 54, 2.5, 1.8);
+    d.p("#ffd040", { flat: true }); d.e(40, 11, 3, 2.5);
+    d.p("#201828", { flat: true }); d.e(40, 11, 0.9, 2.2); d.e(34, 13, 0.8, 0.8);
+    d.p("#e03040", { r: 1 }); d.ln([33, 17, 24, 19], 1.4); d.ln([24, 19, 20, 17], 1.2); d.ln([24, 19, 20, 22], 1.2);
+  } },
+  { w: 84, h: 64, draw: function (d) {   // 4 きつね（ひだりむき）
+    var tl = d.p(d.b, { r: 7 }); d.e(70, 21, 9, 19, 0.55);
+    d.p("#f4ecd8", { r: 4, clip: [tl] }); d.e(77, 7, 8, 9, 0.55);
+    d.p(d.d, { r: 2 }); d.ln([58, 40, 62, 52, 60, 61], 4.5); d.ln([30, 40, 30, 61], 4.5);
+    d.p(d.b, { r: 8 }); d.e(46, 36, 21, 11, -0.05);
+    d.p(d.b, { r: 2 }); d.ln([53, 40, 55, 52, 53, 61], 5); d.ln([37, 40, 37, 61], 5);
+    d.p(d.dd, { r: 1 }); d.e(53, 62, 3.5, 1.6); d.e(37, 62, 3.5, 1.6); d.e(30, 62, 3, 1.5); d.e(60, 62, 3, 1.5);
+    d.p("#f4ecd8", { r: 4 }); d.e(28, 36, 7, 8);
+    var hd = d.p(d.b, { r: 7 }); d.e(22, 22, 11, 9);
+    var sn = d.p(d.b, { r: 3 }); d.poly([4, 28, 14, 20, 20, 30, 10, 32]);
+    d.p("#f4ecd8", { r: 2, clip: [hd, sn] }); d.e(12, 30, 7, 3.5, -0.3);
+    var er = d.p(d.b, { r: 3 }); d.poly([13, 16, 16, 2, 23, 13]); d.poly([24, 13, 30, 2, 32, 15]);
+    d.p(d.dd, { r: 1, clip: [er] }); d.poly([16, 13, 17, 6, 20, 12]); d.poly([26, 12, 29, 6, 30, 13]);
+    d.p("#ffd040", { flat: true }); d.poly([14, 20, 21, 18, 20, 22]);
+    d.p("#201828", { flat: true }); d.e(18.5, 20.5, 0.9, 1.4); d.e(4.5, 27.5, 2, 1.6);
+  } },
+  { w: 60, h: 84, draw: function (d) {   // 5 ほねの へい
+    d.p("#c8ccd8", { r: 2 }); d.poly([46, 22, 49, 20, 52, 55, 48, 56]);
+    d.p("#c8a040", { r: 1 }); d.ln([43, 56, 56, 54], 2.5);
+    d.p("#5a3418", { r: 1 }); d.ln([50, 57, 51, 62], 2.5);
+    d.p(d.b, { r: 2 }); d.both(function () { d.ln([25, 58, 23, 70, 23, 79], 3); });
+    d.p(d.b, { r: 2 }); d.both(function () { d.e(21, 81, 4, 2); });
+    d.p(d.b, { r: 3 }); d.e(30, 56, 10, 4.5);
+    d.p(d.b, { r: 2 }); d.ln([30, 28, 30, 54], 3.5);
+    var rc = d.p(d.b, { r: 5 }); d.e(30, 38, 11, 10);
+    d.p("#201828", { flat: true, clip: [rc] }); d.both(function () { d.ln([21, 34, 28, 35], 1.4); d.ln([20, 39, 28, 40], 1.4); d.ln([21, 44, 28, 45], 1.4); });
+    d.p(d.b, { r: 2 }); d.ln([19, 31, 12, 44, 14, 56], 3); d.ln([41, 31, 48, 44, 50, 57], 3);
+    d.p(d.b, { r: 2 }); d.e(14, 58, 3, 3); d.e(50, 59, 3, 3); d.both(function () { d.e(20, 30, 4, 3); });
+    d.p(d.b, { r: 6 }); d.e(30, 14, 11, 11);
+    var jw = d.p(d.b, { r: 3 }); d.e(30, 25, 7, 4);
+    d.p("#201828", { flat: true }); d.both(function () { d.e(25.5, 14, 3.2, 4); }); d.poly([29, 19, 31, 19, 30, 21.5]);
+    d.p("#201828", { flat: true, clip: [jw] }); d.ln([25, 25, 35, 25], 0.9); d.ln([28, 24, 28, 27], 0.8); d.ln([32, 24, 32, 27], 0.8);
+    d.p("#ff4040", { flat: true }); d.both(function () { d.e(25.5, 15, 1.1, 1.1); });
+  } },
+  { w: 80, h: 60, draw: function (d) {   // 6 よろいむし
+    d.p("#3a3040", { r: 1 }); d.both(function () { d.ln([24, 40, 12, 46, 8, 58], 2.5); d.ln([28, 44, 20, 52, 18, 59], 2.5); d.ln([34, 46, 30, 54, 30, 59], 2.5); });
+    d.p(d.d, { r: 8 }); d.path("M6 44 Q6 12 40 10 Q74 12 74 44 Z");
+    d.p(d.b, { r: 7 }); d.path("M10 42 Q10 16 40 14 Q70 16 70 42 Z");
+    d.p(d.b, { r: 6 }); d.path("M18 40 Q18 22 40 20 Q62 22 62 40 Z");
+    d.p(d.b, { r: 5 }); d.path("M27 38 Q27 27 40 26 Q53 27 53 38 Z");
+    d.p("#e8d070", { r: 2 }); d.both(function () { d.poly([20, 17, 18, 8, 26, 14]); d.poly([31, 12, 32, 3, 37, 11]); d.poly([9, 28, 3, 22, 11, 23]); });
+    d.p("#3a3040", { r: 5 }); d.e(40, 46, 13, 8);
+    d.p("#e8d070", { r: 2 }); d.both(function () { d.path("M30 48 Q23 54 30 59 Q30 54 34 51 Z"); });
+    d.p("#3a3040", { r: 1 }); d.both(function () { d.st("M36 40 Q30 33 23 35", 1.2); });
+    d.p("#ff3040", { flat: true }); d.both(function () { d.e(34, 44, 2.6, 2); });
+    d.p("#ffd0d0", { flat: true, line: false }); d.both(function () { d.e(33.5, 43.5, 0.8, 0.8); });
+  } },
+  { w: 64, h: 76, lift: 12, draw: function (d) {   // 7 め
+    d.p(d.d, { r: 3 }); d.both(function () { d.st("M24 46 Q18 58 22 66 Q26 72 20 74", 4); d.st("M29 50 Q28 62 32 70", 3.5); });
+    d.p(d.d, { r: 2 }); d.both(function () { d.path("M12 26 Q2 14 1 4 Q6 12 10 10 Q8 18 14 20 Z"); });
+    d.p(d.b, { r: 12 }); d.e(32, 30, 22, 22);
+    var ew = d.p("#f4f0ec", { r: 6 }); d.e(32, 31, 14, 12);
+    d.p("#e04050", { flat: true, clip: [ew], line: false }); d.ln([19, 28, 23, 30], 0.8); d.ln([45, 26, 41, 29], 0.8); d.ln([22, 38, 25, 36], 0.8); d.ln([43, 37, 40, 35], 0.8);
+    d.p("#2a8ad0", { r: 3 }); d.e(32, 32, 7.5, 7.5);
+    d.p("#100818", { flat: true }); d.e(32, 32, 3.2, 4.5);
+    d.p("#ffffff", { flat: true, line: false }); d.e(29, 29, 1.8, 1.8);
+    d.p(d.b, { r: 3, clip: [ew] }); d.path("M16 26 Q32 14 48 26 Q32 21 16 26 Z");
+  } },
+  { w: 100, h: 96, draw: function (d) {   // 8 とうのぬし
+    var wg = d.p("#402060", { r: 3 }); d.both(function () { d.path("M36 34 Q20 10 2 8 Q10 20 6 30 Q14 28 14 40 Q20 34 24 46 Q28 40 34 48 Z"); });
+    d.p("#2a1440", { r: 1, clip: [wg] }); d.both(function () { d.ln([34, 34, 6, 10], 1.3); d.ln([32, 38, 14, 36], 1.2); d.ln([33, 42, 24, 44], 1.2); });
+    d.p(d.d, { r: 5 }); d.both(function () { d.e(38, 80, 9, 13); });
+    d.p("#f0e8d0", { r: 1 }); d.both(function () { d.poly([29, 90, 32, 95, 34, 90]); d.poly([35, 91, 38, 95, 41, 91]); });
+    var bd = d.p(d.b, { r: 12 }); d.path("M22 36 Q50 26 78 36 Q80 60 70 78 Q50 84 30 78 Q20 60 22 36 Z");
+    var be = d.p(d.l, { r: 6, clip: [bd] }); d.e(50, 60, 14, 15);
+    d.p(d.d, { r: 1, clip: [be] }); d.ln([38, 55, 62, 55], 1); d.ln([38, 62, 62, 62], 1); d.ln([40, 69, 60, 69], 1);
+    d.p(d.b, { r: 6 }); d.both(function () { d.path("M24 38 Q10 44 10 62 Q12 70 18 70 Q20 58 28 50 Z"); });
+    d.p("#f0e8d0", { r: 1 }); d.both(function () { d.poly([10, 66, 8, 74, 13, 69]); d.poly([14, 69, 13, 77, 17, 70]); d.poly([18, 69, 19, 76, 21, 68]); });
+    d.p(d.b, { r: 8 }); d.e(50, 24, 15, 14);
+    d.p("#ffd040", { r: 3 }); d.both(function () { d.path("M37 18 Q24 16 22 2 Q30 10 40 12 Z"); });
+    d.p("#ffe060", { flat: true }); d.both(function () { d.poly([39, 20, 47, 23, 46, 26, 40, 24]); });
+    d.p("#201828", { flat: true }); d.both(function () { d.e(43.5, 24, 1.2, 1.4); });
+    d.p("#3a0a18", { flat: true }); d.e(50, 32, 8, 3.5);
+    d.p("#ffffff", { flat: true }); d.both(function () { d.poly([43, 30, 46, 30, 44.5, 35]); });
+  } },
+  { w: 116, h: 96, draw: function (d) {   // 9 りゅう（ひだりむき）
+    d.p(d.dd, { r: 3 }); d.path("M66 40 Q74 10 100 2 Q96 16 104 22 Q92 24 96 34 Q86 32 84 44 Z");
+    d.p(d.b, { r: 5 }); d.path("M84 58 Q104 62 110 78 Q112 90 100 92 Q106 84 100 76 Q94 70 80 72 Z");
+    d.p("#e8d070", { r: 1 }); d.poly([95, 63, 100, 56, 102, 66]); d.poly([106, 72, 113, 68, 109, 77]);
+    d.p(d.d, { r: 4 }); d.e(78, 78, 7, 12); d.e(46, 78, 6, 11);
+    var bdy = d.p(d.b, { r: 12 }); d.e(66, 60, 28, 19, -0.1);
+    var bl = d.p("#e8d070", { r: 5, clip: [bdy] }); d.e(60, 73, 22, 9, -0.1);
+    d.p("#b8a050", { r: 1, clip: [bl] }); for (var x = 46; x < 80; x += 7) d.ln([x, 64, x - 1, 82], 1);
+    var nk = d.p(d.b, { r: 6 }); d.st("M50 54 Q36 44 30 26", 14);
+    d.p("#e8d070", { r: 3, clip: [nk] }); d.st("M45 59 Q29 49 24 30", 6);
+    d.p("#e8d070", { r: 1 }); d.poly([40, 30, 47, 24, 45, 34]); d.poly([46, 40, 54, 35, 51, 46]); d.poly([60, 42, 66, 35, 67, 46]); d.poly([74, 42, 81, 37, 79, 48]);
+    d.p(d.b, { r: 7 }); d.e(26, 20, 13, 9, -0.15);
+    d.p(d.b, { r: 4 }); d.poly([2, 24, 14, 14, 22, 26, 6, 30]);
+    d.p(d.d, { r: 3 }); d.poly([4, 30, 20, 27, 22, 32, 8, 34]);
+    d.p("#ffffff", { flat: true }); d.poly([6, 30, 8.5, 30, 7, 33]); d.poly([11, 29, 13.5, 29, 12, 32]); d.poly([16, 28.5, 18.5, 28.5, 17, 31.5]);
+    d.p("#f0e8d0", { r: 2 }); d.path("M28 13 Q34 2 44 1 Q38 6 34 15 Z"); d.path("M21 12 Q23 4 30 2 Q27 8 26 13 Z");
+    d.p("#ffd040", { flat: true }); d.poly([15, 17, 24, 16, 22, 20]);
+    d.p("#c01010", { flat: true }); d.e(20.5, 18, 0.9, 1.5);
+    d.p("#201828", { flat: true }); d.e(5, 23, 1, 1);
+    var wg = d.p(rgbStr(rgbMul(hexRGB(d.b), 0.85)), { r: 3 }); d.path("M60 44 Q58 12 82 6 Q80 20 90 24 Q78 26 82 36 Q72 34 72 48 Z");
+    d.p(d.dd, { r: 1, clip: [wg] }); d.ln([62, 42, 80, 8], 1.2); d.ln([64, 44, 88, 24], 1.2); d.ln([66, 46, 80, 34], 1.2);
+    d.p(d.b, { r: 4 }); d.e(83, 78, 8, 12); d.e(53, 78, 7, 11);
+    d.p("#f0e8d0", { r: 1 }); [53, 83].forEach(function (x) { d.poly([x - 6, 88, x - 8, 94, x - 3, 90]); d.poly([x - 2, 89, x - 3, 95, x + 1, 90]); d.poly([x + 2, 89, x + 3, 94, x + 5, 89]); });
+  } },
+  { w: 76, h: 66, draw: function (d) {   // 10 ミミック
+    d.p("#4a0c1c", { r: 3 }); d.poly([9, 18, 67, 10, 68, 33, 8, 33]);
+    d.p("#ffe040", { flat: true }); d.poly([20, 23, 29, 21, 27, 25]); d.poly([47, 19, 56, 18, 54, 22]);
+    d.p("#e05070", { r: 4 }); d.path("M30 31 Q40 22 52 28 Q57 40 49 47 Q45 38 39 40 Q33 38 30 31 Z");
+    d.p("#ffffff", { r: 1 }); for (var t = 0; t < 7; t++) { var tx = 12 + t * 8, ty = 19 - t * 1.1; d.poly([tx, ty, tx + 6, ty - 0.8, tx + 3, ty + 5]); }
+    d.p("#ffffff", { r: 1 }); for (var u = 0; u < 7; u++) { var ux = 10 + u * 8.5; d.poly([ux, 33, ux + 6, 33, ux + 3, 28]); }
+    var bx = d.p(d.b, { r: 4 }); d.poly([8, 32, 68, 32, 70, 62, 6, 62]);
+    d.p(d.d, { r: 1, clip: [bx] }); d.ln([7, 42, 69, 42], 1); d.ln([7, 52, 69, 52], 1);
+    d.p("#d8b040", { r: 2 }); d.poly([12, 32, 17, 32, 16, 62, 11, 62]); d.poly([59, 32, 64, 32, 65, 62, 60, 62]); d.poly([6, 58, 70, 58, 71, 64, 5, 64]);
+    d.p("#d8b040", { r: 2 }); d.e(38, 40, 5, 5);
+    d.p("#201828", { flat: true }); d.e(38, 39, 1.3, 1.3); d.poly([37, 40, 39, 40, 38.6, 43, 37.4, 43]);
+    var ld = d.p(d.b, { r: 4 }); d.poly([6, 7, 68, 1, 70, 12, 8, 20]);
+    d.p(d.d, { r: 1, clip: [ld] }); d.ln([7, 13, 69, 6], 1);
+    d.p("#d8b040", { r: 2 }); d.poly([11, 6, 16, 6, 17, 19, 12, 20]); d.poly([58, 2, 63, 2, 64, 15, 59, 16]); d.poly([7, 18, 70, 11, 70, 14, 8, 22]);
+  } },
+  { w: 76, h: 64, lift: 24, draw: function (d) {   // 11 はち
+    var wg = d.p("#d8f0ff", { r: 3 }); d.e(30, 13, 8, 14, -0.5); d.e(43, 13, 8, 14, 0.4);
+    d.p("#90b8d8", { r: 1, clip: [wg], line: false }); d.ln([31, 25, 26, 4], 0.8); d.ln([41, 25, 47, 4], 0.8);
+    var ab = d.p(d.b, { r: 8 }); d.e(50, 38, 17, 13, 0.45);
+    d.p("#2a1a10", { r: 3, clip: [ab] }); d.ln([44, 25, 37, 47], 3.5); d.ln([53, 29, 46, 52], 3.5); d.ln([62, 35, 57, 55], 3);
+    d.p("#2a1a10", { r: 1 }); d.poly([61, 48, 73, 61, 59, 54]);
+    d.p("#2a1a10", { r: 1 }); d.ln([26, 36, 22, 46, 24, 52], 1.6); d.ln([31, 38, 31, 48, 35, 54], 1.6); d.ln([22, 34, 14, 42, 14, 48], 1.6);
+    d.p("#7a4a20", { r: 5 }); d.e(30, 30, 10, 9);
+    d.p(d.b, { r: 5 }); d.e(16, 26, 9, 8);
+    d.p("#201828", { r: 2 }); d.e(13, 24, 4, 5);
+    d.p("#ffffff", { flat: true, line: false }); d.e(12, 22, 1.2, 1.2);
+    d.p("#2a1a10", { r: 1 }); d.st("M16 19 Q14 10 8 8", 1.2); d.st("M19 19 Q20 10 26 8", 1.2);
+    d.p("#201828", { flat: true }); d.poly([8, 30, 12, 32, 9, 35]);
+  } },
+  { w: 100, h: 84, draw: function (d) {   // 12 うみへび
+    d.p(d.b, { r: 6 }); d.st("M60 72 Q71 44 83 72", 12);
+    d.p("#ffd040", { r: 2 }); d.poly([66, 54, 72, 43, 77, 56]);
+    var nk = d.p(d.b, { r: 6 }); d.st("M34 76 Q22 46 36 24", 14);
+    d.p("#e8f0c8", { r: 3, clip: [nk] }); d.st("M28 76 Q16 46 31 26", 5);
+    d.p("#ffd040", { r: 2 }); d.poly([37, 56, 46, 52, 41, 63]); d.poly([35, 42, 44, 40, 39, 50]);
+    d.p(d.b, { r: 7 }); d.e(34, 18, 15, 10, 0.1);
+    d.p(d.b, { r: 4 }); d.poly([14, 20, 24, 12, 30, 24, 18, 28]);
+    d.p("#4a0c1c", { flat: true }); d.poly([14, 24, 28, 24, 26, 29, 16, 29]);
+    d.p("#ffffff", { flat: true }); d.poly([16, 24, 18.5, 24, 17, 27]); d.poly([21, 24, 23.5, 24, 22, 27]);
+    d.p("#ffd040", { r: 2 }); d.path("M38 10 Q46 0 54 4 Q48 6 50 10 Q56 10 59 16 Q50 14 46 19 Z");
+    d.p("#ffffff", { flat: true }); d.e(30, 15, 3, 2.5);
+    d.p("#c01010", { flat: true }); d.e(29.5, 15, 1.2, 1.6);
+    var wt = d.p("#2a6ad0", { r: 3 }); d.path("M0 72 Q6 66 12 72 Q18 66 24 72 Q30 66 36 72 Q42 66 48 72 Q54 66 60 72 Q66 66 72 72 Q78 66 84 72 Q90 66 96 72 Q98 70 100 70 L100 84 L0 84 Z");
+    d.p("#d8f4ff", { flat: true, line: false, clip: [wt] }); d.st("M0 72 Q6 66 12 72 Q18 66 24 72 Q30 66 36 72 Q42 66 48 72 Q54 66 60 72 Q66 66 72 72 Q78 66 84 72 Q90 66 96 72 Q98 70 100 70", 2.2);
+  } },
+  { w: 60, h: 86, draw: function (d) {   // 13 ミイラ
+    var lg = d.p(d.b, { r: 3 }); d.both(function () { d.poly([20, 58, 29, 58, 28, 84, 19, 84]); });
+    var bd = d.p(d.b, { r: 9 }); d.path("M16 28 Q30 22 44 28 Q46 46 42 60 Q30 64 18 60 Q14 46 16 28 Z");
+    var ar = d.p(d.b, { r: 4 }); d.both(function () { d.path("M17 30 Q6 36 4 50 Q8 54 12 50 Q14 40 22 38 Z"); });
+    var hd = d.p(d.b, { r: 7 }); d.e(30, 16, 11, 12);
+    d.p(d.d, { r: 1, clip: [lg, bd, ar, hd] }); for (var y = 4; y < 86; y += 5) { if ((y / 5) & 1) d.ln([0, y, 60, y + 4], 1); else d.ln([0, y + 4, 60, y], 1); }
+    d.p("#201828", { flat: true }); d.poly([20, 13, 40, 12, 40, 18, 20, 19]);
+    d.p("#ff4040", { flat: true }); d.both(function () { d.e(25, 15.5, 1.8, 1.6); });
+    d.p(d.b, { r: 2 }); d.st("M42 40 Q50 46 48 56", 3); d.st("M24 62 Q20 70 14 73", 2.5);
+  } },
+  { w: 66, h: 88, draw: function (d) {   // 14 まほうつかい
+    d.p("#7a4a20", { r: 2 }); d.ln([12, 14, 12, 86], 3);
+    d.p("#60e0ff", { r: 4 }); d.e(12, 9, 6, 6);
+    d.p("#ffffff", { flat: true, line: false }); d.e(10, 7, 1.6, 1.6);
+    d.p("#d8b040", { r: 1 }); d.poly([7, 14, 17, 14, 15, 18, 9, 18]);
+    var rb = d.p(d.b, { r: 9 }); d.path("M33 26 Q48 30 52 54 Q56 74 60 86 L6 86 Q12 72 16 52 Q20 30 33 26 Z");
+    d.p("#d8b040", { r: 1, clip: [rb] }); d.st("M4 84 Q33 78 62 84", 3); d.ln([33, 40, 33, 86], 2.5);
+    d.p(d.b, { r: 5 }); d.path("M20 36 Q9 44 11 56 Q18 58 22 52 Z"); d.path("M46 36 Q57 46 55 58 Q48 60 44 52 Z");
+    d.p("#e8d0b0", { r: 2 }); d.e(13, 54, 3.5, 3); d.e(52, 58, 3.5, 3);
+    d.p(d.b, { r: 7 }); d.path("M33 3 Q51 10 46 34 L20 34 Q15 10 33 3 Z");
+    d.p("#100818", { flat: true }); d.e(33, 24, 8, 8);
+    d.p("#ffe040", { flat: true }); d.both(function () { d.e(29.5, 23, 1.7, 1.3); });
+  } },
+  { w: 76, h: 90, draw: function (d) {   // 15 がいこつきし
+    d.p("#802030", { r: 4 }); d.path("M24 28 Q38 24 52 28 L60 82 Q38 86 16 82 Z");
+    d.p(d.b, { r: 2 }); d.both(function () { d.ln([33, 60, 31, 74, 31, 85], 3.5); });
+    d.p(d.b, { r: 2 }); d.both(function () { d.e(29, 87, 4.5, 2); });
+    d.p("#8890a8", { r: 3 }); d.both(function () { d.poly([27, 67, 36, 67, 35, 80, 27, 80]); });
+    d.p("#8890a8", { r: 4 }); d.poly([26, 52, 50, 52, 52, 62, 24, 62]);
+    var rc = d.p(d.b, { r: 5 }); d.e(38, 40, 11, 10);
+    d.p("#201828", { flat: true, clip: [rc] }); d.both(function () { d.ln([29, 36, 36, 37], 1.4); d.ln([28, 41, 36, 42], 1.4); d.ln([29, 46, 36, 47], 1.4); });
+    d.p("#8890a8", { r: 4 }); d.both(function () { d.e(25, 30, 7, 5); });
+    d.p(d.b, { r: 2 }); d.ln([24, 32, 18, 44], 3); d.ln([52, 32, 58, 44, 60, 51], 3);
+    d.p("#d8dce8", { r: 2 }); d.poly([58, 48, 61, 46, 68, 8, 65, 8]);
+    d.p("#d8b040", { r: 1 }); d.ln([54, 51, 66, 46], 2.5);
+    d.p(d.b, { r: 2 }); d.e(60, 51, 3, 3);
+    var sh = d.p("#a02030", { r: 5 }); d.path("M4 38 L28 38 Q28 60 16 68 Q4 60 4 38 Z");
+    d.p("#d8b040", { r: 2, clip: [sh] }); d.st("M4 38 L28 38 Q28 60 16 68 Q4 60 4 38 Z", 3);
+    d.p("#d8b040", { r: 2 }); d.poly([16, 44, 20, 51, 16, 58, 12, 51]);
+    d.p("#8890a8", { r: 6 }); d.path("M26 18 Q26 3 38 3 Q50 3 50 18 L50 24 L26 24 Z");
+    d.p("#e03040", { r: 2 }); d.st("M38 4 Q47 1 53 9", 3);
+    d.p(d.b, { r: 4 }); d.e(38, 20, 8, 7);
+    d.p("#201828", { flat: true }); d.both(function () { d.e(34.5, 19, 2.6, 3); }); d.ln([34, 25, 42, 25], 0.9);
+    d.p("#ff4040", { flat: true }); d.both(function () { d.e(34.5, 19.5, 1, 1); });
+  } },
+  { w: 104, h: 100, draw: function (d) {   // 16 ほこらの ばんにん
+    var wg = d.p("#e8e4f8", { r: 3 }); d.both(function () { d.path("M40 34 Q20 14 4 18 Q12 24 6 30 Q16 30 10 38 Q22 36 18 46 Q28 42 34 52 Z"); });
+    d.p("#a8a0c8", { r: 1, clip: [wg] }); d.both(function () { d.ln([36, 36, 8, 20], 1); d.ln([35, 40, 10, 33], 1); d.ln([35, 45, 18, 42], 1); });
+    var rb = d.p(d.d, { r: 8 }); d.path("M34 56 L70 56 L80 98 L24 98 Z");
+    d.p("#ffd040", { r: 1, clip: [rb] }); d.ln([22, 94, 82, 94], 3); d.ln([52, 56, 52, 98], 2.5);
+    d.p("#c8ccd8", { r: 1 }); d.ln([88, 98, 88, 14], 2.5);
+    d.p("#e8ecf8", { r: 2 }); d.poly([84, 17, 88, 2, 92, 17]);
+    var ts = d.p(d.b, { r: 10 }); d.path("M32 30 Q52 24 72 30 Q74 46 70 60 L34 60 Q30 46 32 30 Z");
+    d.p("#40e0ff", { r: 3 }); d.poly([52, 37, 58, 44, 52, 51, 46, 44]);
+    d.p("#ffffff", { flat: true, line: false }); d.e(50, 41, 1.2, 1.2);
+    d.p("#ffd040", { r: 2 }); d.poly([34, 54, 70, 54, 70, 59, 34, 59]);
+    d.p("#ffd040", { r: 5 }); d.both(function () { d.e(32, 32, 8, 6); });
+    d.p(d.b, { r: 4 }); d.ln([30, 37, 24, 50, 30, 59], 5); d.ln([74, 37, 82, 46, 88, 50], 5);
+    d.p(d.l, { r: 2 }); d.e(30, 61, 3.5, 3.5); d.e(88, 50, 3.5, 3.5);
+    var hm = d.p(d.b, { r: 7 }); d.e(52, 21, 11, 12);
+    d.p("#f0e8f4", { r: 4, clip: [hm] }); d.e(52, 23, 8, 9);
+    d.p("#ff3040", { flat: true }); d.both(function () { d.poly([45, 21, 50, 22, 50, 24, 45, 23]); });
+    d.p("#ffd040", { r: 2 }); d.path("M40 13 L41 1 L46 7 L52 0 L58 7 L63 1 L64 13 Z");
+    d.p("#ff3060", { flat: true }); d.e(52, 9, 1.6, 1.6);
+  } }
+];
+
+var monCache = {};
+function monSprite(n, base) {
+  var key = n + base;
+  if (monCache[key]) return monCache[key];
+  var def = MON[n], W = def.w, H = def.h, N = W * H;
+  var pc = document.createElement("canvas"); pc.width = W; pc.height = H;
+  var q = pc.getContext("2d");
+  var id = new Int16Array(N), k, i, j;
+  for (k = 0; k < N; k++) id[k] = -1;
+  var parts = [], cur = null;
+  function commit() {
+    if (!cur) return;
+    var dd = q.getImageData(0, 0, W, H).data, pi = parts.length;
+    parts.push(cur);
+    for (var z = 0; z < N; z++) if (dd[z * 4 + 3] > 100) {
+      if (cur.clip) { if (id[z] < 0 || cur.clip.indexOf(id[z]) < 0) continue; }
+      id[z] = pi;
+    }
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H); cur = null;
+  }
+  var bR = hexRGB(base);
+  var d = {
+    b: base, d: rgbStr(rgbMul(bR, 0.62)), dd: rgbStr(rgbMul(bR, 0.4)), l: rgbStr(rgbMix(bR, [255, 252, 236], 0.35)),
+    p: function (col, o) { commit(); o = o || {}; cur = { col: col, r: o.r || 5, flat: !!o.flat, clip: o.clip || null, line: o.line !== false }; q.fillStyle = "#fff"; q.strokeStyle = "#fff"; return parts.length; },
+    e: function (x, y, rx, ry, a) { q.beginPath(); q.ellipse(x, y, rx, ry, a || 0, 0, Math.PI * 2); q.fill(); },
+    poly: function (a) { q.beginPath(); q.moveTo(a[0], a[1]); for (var t = 2; t < a.length; t += 2) q.lineTo(a[t], a[t + 1]); q.closePath(); q.fill(); },
+    path: function (s) { q.fill(new Path2D(s)); },
+    ln: function (a, w) { q.lineWidth = w; q.lineCap = "round"; q.lineJoin = "round"; q.beginPath(); q.moveTo(a[0], a[1]); for (var t = 2; t < a.length; t += 2) q.lineTo(a[t], a[t + 1]); q.stroke(); },
+    st: function (s, w) { q.lineWidth = w; q.lineCap = "round"; q.lineJoin = "round"; q.stroke(new Path2D(s)); },
+    both: function (fn) { fn(); q.save(); q.setTransform(-1, 0, 0, 1, W, 0); fn(); q.restore(); }
+  };
+  def.draw(d); commit();
+  // パーツの ふちからの きょり → まるみの たかさ
+  function same(x, y, v) { return x >= 0 && y >= 0 && x < W && y < H && id[y * W + x] == v; }
+  var dist = new Float32Array(N);
+  for (k = 0; k < N; k++) dist[k] = id[k] < 0 ? 0 : 999;
+  for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+    k = j * W + i; var v = id[k]; if (v < 0) continue;
+    dist[k] = Math.min(dist[k], same(i - 1, j, v) ? dist[k - 1] + 1 : 1, same(i, j - 1, v) ? dist[k - W] + 1 : 1,
+      same(i - 1, j - 1, v) ? dist[k - W - 1] + 1.41 : 1.41, same(i + 1, j - 1, v) ? dist[k - W + 1] + 1.41 : 1.41);
+  }
+  for (j = H - 1; j >= 0; j--) for (i = W - 1; i >= 0; i--) {
+    k = j * W + i; var v2 = id[k]; if (v2 < 0) continue;
+    dist[k] = Math.min(dist[k], same(i + 1, j, v2) ? dist[k + 1] + 1 : 1, same(i, j + 1, v2) ? dist[k + W] + 1 : 1,
+      same(i + 1, j + 1, v2) ? dist[k + W + 1] + 1.41 : 1.41, same(i - 1, j + 1, v2) ? dist[k + W - 1] + 1.41 : 1.41);
+  }
+  var zz = new Float32Array(N);
+  for (k = 0; k < N; k++) { if (id[k] < 0) continue; var R = parts[id[k]].r, t0 = Math.min(Math.max(dist[k] - 0.5, 0), R) / R; zz[k] = R * Math.sqrt(1 - (1 - t0) * (1 - t0)); }
+  function zAt(x, y, v) { return same(x, y, v) ? zz[y * W + x] : 0; }
+  // パーツの いろごとに 5だんかいの いろ（かげは むらさきより、ひかりは きいろより）
+  var ramps = {};
+  function ramp(col) {
+    if (ramps[col]) return ramps[col];
+    var c = hexRGB(col);
+    return (ramps[col] = [rgbMix(rgbMul(c, 0.32), [24, 10, 48], 0.3), rgbMix(rgbMul(c, 0.6), [40, 20, 70], 0.12), c, rgbMix(rgbMul(c, 1.15), [255, 248, 220], 0.2), rgbMix(c, [255, 252, 240], 0.55)]);
+  }
+  var LX = -0.55 / 1.107, LY = -0.75 / 1.107, LZ = 0.62 / 1.107, OUT = [14, 10, 22];
+  var oc = document.createElement("canvas"); oc.width = W + 2; oc.height = H + 2;
+  var og = oc.getContext("2d"), img = og.createImageData(W + 2, H + 2), o = img.data;
+  function put(x, y, c) { var p = ((y + 1) * (W + 2) + x + 1) * 4; o[p] = c[0]; o[p + 1] = c[1]; o[p + 2] = c[2]; o[p + 3] = 255; }
+  for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
+    var inside = i >= 0 && j >= 0 && i < W && j < H, v3 = inside ? id[j * W + i] : -1;
+    if (v3 < 0) {   // そとがわの りんかく
+      var near = 0;
+      for (var dy = -1; dy <= 1 && !near; dy++) for (var dx = -1; dx <= 1; dx++) { var x2 = i + dx, y2 = j + dy; if (x2 >= 0 && y2 >= 0 && x2 < W && y2 < H && id[y2 * W + x2] >= 0) { near = 1; break; } }
+      if (near) put(i, j, OUT);
+      continue;
+    }
+    var P = parts[v3], rp = ramp(P.col), col;
+    // まえの パーツとの さかいめは こい せん
+    var front = 0, nb = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]];
+    for (var e2 = 0; e2 < 4; e2++) { var a2 = nb[e2]; if (a2[0] < 0 || a2[1] < 0 || a2[0] >= W || a2[1] >= H) continue; var w2 = id[a2[1] * W + a2[0]]; if (w2 > v3 && parts[w2].line) { front = 1; break; } }
+    if (front) col = rgbMix(rp[0], OUT, 0.4);
+    else if (P.flat) col = rp[2];
+    else {
+      var zx = (zAt(i + 1, j, v3) - zAt(i - 1, j, v3)) / 2, zy = (zAt(i, j + 1, v3) - zAt(i, j - 1, v3)) / 2;
+      var nl = Math.sqrt(zx * zx + zy * zy + 1), dot = (-zx * LX - zy * LY + LZ) / nl;
+      var s = (0.12 + 0.88 * Math.max(0, dot)) * (1.06 - 0.14 * j / H);
+      var ti = Math.floor(s * 4.6 - 0.4 + (bay(i, j) - 0.5) * 0.8 + 0.5);
+      col = rp[Math.max(0, Math.min(4, ti))];
+    }
+    put(i, j, col);
+  }
+  og.putImageData(img, 0, 0);
+  return (monCache[key] = { cv: oc, w: W + 2, h: H + 2, lift: def.lift || 0 });
+}
+// cx: まんなか、fy: あしもと（がめんの ざひょう）。2ばいで かく
+function battleMon(cx, fy, n, base) {
+  var s = monSprite(n, base);
+  g.save();
+  g.fillStyle = "rgba(0,0,0,0.32)"; g.beginPath(); g.ellipse(cx, fy - 2, s.w * (s.lift ? 0.45 : 0.75), s.lift ? 6 : 9, 0, 0, 7); g.fill();
+  g.imageSmoothingEnabled = false;
+  g.drawImage(s.cv, Math.round(cx - s.w), Math.round(fy - s.h * 2 - s.lift * 2), s.w * 2, s.h * 2);
+  g.restore();
+}
+
+// --- はいけい: 256×240 で かいて 2ばいに する。うごく ところ（たいまつ・ひかり）は まいかい かく ---
+var bgCache2 = {};
+function bgCanvas(kind, night) {
+  var c = document.createElement("canvas"); c.width = 256; c.height = 240;
+  var cg = c.getContext("2d"), Rn = bbRand(kind.length * 131 + (night ? 7 : 3)), x, y, i, j;
+  function R(x0, y0, w, h, col) { cg.fillStyle = col; cg.fillRect(Math.round(x0), Math.round(y0), Math.round(w), Math.round(h)); }
+  function vgrad(y0, y1, cols, x0, x1) {   // ディザで なめらかに
+    x0 = x0 || 0; x1 = x1 || 256;
+    for (var yy = y0; yy < y1; yy++) {
+      var t = (yy - y0) / Math.max(1, y1 - y0 - 1) * (cols.length - 1), a = Math.min(cols.length - 2, Math.floor(t)), f = t - a;
+      if (cols.length == 1) { R(x0, yy, x1 - x0, 1, cols[0]); continue; }
+      for (var xx = x0; xx < x1; xx++) { cg.fillStyle = f > bay(xx, yy) ? cols[a + 1] : cols[a]; cg.fillRect(xx, yy, 1, 1); }
+    }
+  }
+  function disc(cx, cy, r, col) { cg.fillStyle = col; for (var dy = -r; dy <= r; dy++) { var hw = Math.floor(Math.sqrt(r * r - dy * dy) + 0.3); cg.fillRect(Math.round(cx - hw), Math.round(cy + dy), hw * 2 + 1, 1); } }
+  function tri(x0, yTop, w, h, col, down) {   // さんかく（つらら・やまなど）
+    cg.fillStyle = col;
+    for (var r = 0; r < h; r++) { var ww = Math.max(1, Math.round(w * (down ? 1 - r / h : r / h))); cg.fillRect(Math.round(x0 + (w - ww) / 2), yTop + r, ww, 1); }
+  }
+  function cloud(cx, cy, s) {
+    var pf = [[-1.5, 0.3, 0.55], [-0.7, -0.2, 0.75], [0.3, -0.45, 0.9], [1.3, 0.05, 0.65], [0.4, 0.3, 0.7]];
+    for (var p = 0; p < pf.length; p++) disc(cx + pf[p][0] * s, cy + pf[p][1] * s + 2, Math.round(pf[p][2] * s), "#c4d4ee");
+    for (var p2 = 0; p2 < pf.length; p2++) disc(cx + pf[p2][0] * s, cy + pf[p2][1] * s, Math.round(pf[p2][2] * s), "#ffffff");
+    R(cx - 2 * s, cy + 0.55 * s, 4 * s, 2, "#c4d4ee");
+  }
+  var SKY = night ? ["#04061a", "#080c26", "#0c1232", "#121a40", "#18224c", "#1e2c58", "#263664"] : ["#2850c8", "#3466d6", "#4880e2", "#6098ea", "#7cb0f0", "#9cc6f4", "#c0dcf6"];
+  if (kind == "town") {
+    vgrad(0, 120, SKY); cloud(40, 30, 9); cloud(200, 20, 11);
+    // おくの とけいとう
+    R(112, 30, 32, 100, "#e4d8bc"); R(138, 30, 6, 100, "#c4b898"); tri(108, 6, 40, 26, "#3a5aa0"); R(108, 30, 40, 3, "#2a4280");
+    disc(128, 48, 8, "#f4ecd0"); disc(128, 48, 6, "#ffffff"); R(127, 43, 2, 6, "#201828"); R(128, 47, 4, 2, "#201828");
+    R(122, 66, 12, 18, "#4a6aa0"); R(122, 66, 12, 2, "#6a4428");
+    var WALL = ["#f0e4c8", "#e8d8b8", "#f4ecd8"], ROOF = ["#c04030", "#3a5aa0", "#b06030", "#a03a50"], hx = -4, hi = 0;
+    while (hx < 256) {
+      var hw = 40 + Math.floor(Rn() * 3) * 8, wh = 28 + Math.floor(Rn() * 3) * 6, rh = 14, wy = 130 - wh, wc = WALL[hi % 3], rc = ROOF[hi % 4];
+      if (hx > 96 && hx < 148) { hx = 150; continue; }   // とけいとうの まえは あける
+      R(hx, wy, hw, wh, wc); R(hx + hw - 4, wy, 4, wh, colMul(wc, 0.82));
+      R(hx, wy, hw, 1, "#6a4428"); R(hx, wy, 1, wh, "#6a4428"); R(hx + hw - 1, wy, 1, wh, "#6a4428"); R(hx, wy + (wh >> 1), hw, 1, "#8a6040");
+      for (var r = 0; r < rh; r++) R(hx - 3 + r * 0.7, wy - rh + r, hw + 6 - r * 1.4, 1, (r % 3 == 2) ? colMul(rc, 0.72) : (r < 2 ? colMul(rc, 1.2) : rc));
+      R(hx - 3, wy - 1, hw + 6, 2, colMul(rc, 0.55));
+      if (hi % 2 == 0) { R(hx + hw - 14, wy - rh - 8, 6, 12, "#a05a3a"); R(hx + hw - 15, wy - rh - 9, 8, 2, "#6a3a28"); }
+      for (var wx = hx + 6; wx < hx + hw - 12; wx += 16) {
+        R(wx, wy + 6, 9, 9, "#3a4a78"); R(wx + 1, wy + 7, 3, 3, "#8ab0e0"); R(wx, wy + 10, 9, 1, "#6a4428"); R(wx + 4, wy + 6, 1, 9, "#6a4428");
+        R(wx - 3, wy + 6, 3, 9, "#3a7a4a"); R(wx + 9, wy + 6, 3, 9, "#3a7a4a"); R(wx - 1, wy + 15, 11, 2, "#c05070");
+      }
+      R(hx + (hw >> 1) - 5, 116, 10, 14, "#6a3a1e"); R(hx + (hw >> 1) - 5, 116, 10, 2, "#4a2814"); R(hx + (hw >> 1) + 2, 123, 1, 2, "#ffd040");
+      hx += hw + 4; hi++;
+    }
+    // いしだたみ（てまえほど おおきい）
+    R(0, 130, 256, 110, "#8a7a62");
+    var yy = 130, sh = 2, row = 0;
+    while (yy < 240) {
+      var sw = sh * 2.4 + 2, off = (row & 1) ? sw / 2 : 0;
+      for (x = -off; x < 256; x += sw + 1) {
+        var stc = ["#c8b89c", "#bcaa8c", "#d0c0a4", "#c0b094"][Math.floor(Rn() * 4)];
+        R(x, yy, sw, sh, stc); R(x, yy, sw, 1, colMul(stc, 1.1)); R(x, yy + sh - 1, sw, 1, colMul(stc, 0.86));
+      }
+      yy += sh + 1; sh = Math.min(14, sh + 1); row++;
+    }
+    for (var lp = 0; lp < 2; lp++) {   // ガスとう
+      var lx = lp ? 222 : 30;
+      R(lx - 1, 108, 4, 92, "#2a2a34"); R(lx, 108, 1, 92, "#4a4a58"); R(lx - 4, 196, 10, 6, "#2a2a34");
+      R(lx - 5, 94, 12, 14, "#2a2a34"); R(lx - 3, 96, 8, 10, "#ffe080"); R(lx - 2, 97, 3, 4, "#fff8d0"); tri(lx - 6, 88, 14, 6, "#2a2a34");
+    }
+  } else if (kind == "cave") {
+    vgrad(0, 240, ["#140e0c", "#1c1410", "#241a14", "#2c2018", "#2a1e16", "#22180f"]);
+    for (i = 0; i < 110; i++) { var bx2 = Rn() * 256, by2 = Rn() * 150, br = 2 + Math.floor(Rn() * 5); disc(bx2, by2 + 1, br, "#1a120c"); disc(bx2, by2, br, Rn() < 0.5 ? "#3a2c20" : "#30241a"); R(bx2 - br + 1, by2 - br, br, 1, "#4a3828"); }
+    for (y = 56; y < 150; y++) { var hwid = Math.round(64 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 150) / 94, 2)))); R(128 - hwid - 2, y, 2, 1, "#120c08"); R(128 - hwid, y, hwid * 2, 1, (y & 1) ? "#0a0606" : "#0c0807"); R(128 + hwid, y, 2, 1, "#120c08"); }
+    for (i = 0; i < 16; i++) { var sx = Rn() * 256, sw2 = 4 + Rn() * 6; tri(sx, 0, sw2, 10 + Rn() * 18, "#3a2c22", 1); }
+    for (i = 0; i < 9; i++) { var sx2 = i * 30 + Rn() * 16, sw3 = 8 + Rn() * 8, sl = 22 + Rn() * 30; tri(sx2, 0, sw3, sl, "#2a1e16", 1); tri(sx2, 0, sw3 * 0.6, sl * 0.85, "#4a3a2c", 1); tri(sx2, 0, sw3 * 0.25, sl * 0.6, "#6a5440", 1); }
+    vgrad(150, 240, ["#2a2018", "#33281e", "#3c3024", "#44362a"]);
+    for (i = 0; i < 40; i++) { var ry = 152 + Math.pow(Rn(), 0.8) * 86, rs = 1 + (ry - 150) / 18, rx = Rn() * 256; disc(rx, ry + 1, Math.round(rs), "#1e160e"); disc(rx, ry, Math.round(rs), "#5a4632"); R(rx - rs * 0.6, ry - rs, rs, 1, "#7a6448"); }
+    [[10, 150, 30], [236, 150, 30], [60, 170, 14], [196, 168, 14]].forEach(function (m) { var mh = 240 - m[1]; tri(m[0] - m[2] / 2, m[1], m[2], mh, "#2e2218"); tri(m[0] - m[2] / 2, m[1] + 4, m[2] * 0.5, mh - 4, "#4a3a2a"); });
+    BG_CRYS.forEach(function (p) { cg.fillStyle = "#2a6a88"; cg.fillRect(p[0] - 2, p[1] - 8, 4, 10); cg.fillRect(p[0] - 5, p[1] - 4, 3, 6); cg.fillRect(p[0] + 3, p[1] - 5, 3, 7); cg.fillStyle = "#60c8e8"; cg.fillRect(p[0] - 1, p[1] - 8, 2, 8); cg.fillRect(p[0] - 4, p[1] - 4, 1, 5); });
+    var vg = cg.createRadialGradient(128, 130, 60, 128, 130, 190); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); cg.fillStyle = vg; cg.fillRect(0, 0, 256, 240);
+  } else if (kind == "shrine") {
+    vgrad(0, 152, ["#120e24", "#18142e", "#1e1838", "#241e42", "#2a244c"]);
+    for (y = 0; y < 152; y += 10) for (x = ((y / 10) & 1) ? -12 : 0; x < 256; x += 24) { R(x, y, 24, 1, "#0e0a1c"); R(x, y, 1, 10, "#0e0a1c"); R(x + 1, y + 1, 22, 1, "#342c58"); }
+    R(98, 136, 60, 6, "#5a5880"); R(92, 142, 72, 6, "#4a4870"); R(86, 148, 84, 6, "#3a3860");
+    R(118, 106, 20, 30, "#6a6890"); R(118, 106, 3, 30, "#8a88b0"); R(135, 106, 3, 30, "#4a4870"); R(114, 104, 28, 4, "#8a88b0");
+    disc(128, 94, 9, "#6a50c0"); disc(128, 94, 7, "#a080ff"); disc(125, 91, 2, "#e8dcff");
+    [[84, 98], [158, 172]].forEach(function (b) { R(b[0], 14, 14, 62, "#5a2068"); R(b[0], 14, 2, 62, "#7a3a8a"); R(b[0], 14, 14, 3, "#d8b040"); R(b[0] + 5, 34, 4, 6, "#d8b040"); for (var bt = 0; bt < 7; bt++) R(b[0] + bt, 76 + Math.min(bt, 13 - bt), 1, 1, "#5a2068"); tri(b[0], 76, 14, 6, "#5a2068", 1); });
+    function pillar(px, pw, top, bot, sc) {
+      R(px, top, pw, bot - top, colMul("#7a789c", sc)); R(px + 2, top, 3, bot - top, colMul("#a8a8c8", sc)); R(px + pw - 4, top, 4, bot - top, colMul("#4c4a6c", sc));
+      for (var fl = px + 8; fl < px + pw - 5; fl += 5) R(fl, top, 1, bot - top, colMul("#5e5c80", sc));
+      R(px - 3, top, pw + 6, 6, colMul("#9898b8", sc)); R(px - 3, top + 6, pw + 6, 1, colMul("#3a3858", sc)); R(px - 3, bot - 6, pw + 6, 6, colMul("#9898b8", sc)); R(px - 3, bot - 6, pw + 6, 1, colMul("#c8c8e0", sc));
+    }
+    pillar(52, 18, 10, 152, 0.8); pillar(186, 18, 10, 152, 0.8);
+    for (y = 152; y < 240; y++) for (x = 0; x < 256; x++) {
+      var z = y - 146, u = Math.floor((x - 128) / (z * 0.42) + 100), v = Math.floor(260 / z);
+      var cc = ((u + v) & 1) ? [58, 52, 96] : [42, 36, 72], gl = Math.max(0, 1 - Math.abs(x - 128) / 120) * 0.25;
+      cg.fillStyle = rgbStr(rgbMix(cc, [120, 100, 200], gl * (bay(x, y) < 0.5 ? 1 : 0.6))); cg.fillRect(x, y, 1, 1);
+    }
+    for (var an = 0; an < 360; an += 2) { var ax = 128 + Math.cos(an * Math.PI / 180) * 48, ay = 158 + Math.sin(an * Math.PI / 180) * 10; R(ax, ay, 1, 1, "#8070e0"); }
+    pillar(0, 26, 0, 240, 0.6); pillar(230, 26, 0, 240, 0.6);
+  } else if (kind == "tower") {
+    R(0, 0, 256, 160, "#2a2428");
+    for (y = 0; y < 160; y += 8) for (x = ((y / 8) & 1) ? -8 : 0; x < 256; x += 16) { var bc = ["#5a5058", "#544a52", "#605660", "#4e454c"][Math.floor(Rn() * 4)]; R(x + 1, y + 1, 15, 7, bc); R(x + 1, y + 1, 15, 1, colMul(bc, 1.2)); R(x + 1, y + 7, 15, 1, colMul(bc, 0.8)); }
+    R(100, 22, 56, 96, "#7a7078"); disc(128, 46, 28, "#7a7078");
+    var win = document.createElement("canvas"); win.width = 48; win.height = 90; var wq = win.getContext("2d");
+    for (y = 0; y < 90; y++) { var tt = y / 89, sc2 = rgbMix(hexRGB("#3466d6"), hexRGB("#c0dcf6"), tt); wq.fillStyle = rgbStr(sc2); wq.fillRect(0, y, 48, 1); }
+    wq.fillStyle = "#ffffff"; wq.fillRect(6, 30, 16, 4); wq.fillRect(2, 34, 26, 4); wq.fillRect(28, 50, 14, 3); wq.fillRect(24, 53, 22, 3);
+    wq.fillStyle = "#5874b8"; for (x = 0; x < 48; x++) { var mh2 = 10 + Math.round(6 * Math.sin(x / 6) + 4 * Math.sin(x / 2.5)); wq.fillRect(x, 90 - mh2, 1, mh2); }
+    cg.save(); cg.beginPath(); cg.rect(104, 46, 48, 70); cg.arc(128, 46, 24, Math.PI, 0); cg.clip(); cg.drawImage(win, 104, 26); cg.restore();
+    for (x = 110; x < 150; x += 8) R(x, 20, 2, 96, "#2a2428"); R(104, 70, 48, 2, "#2a2428");
+    R(96, 116, 64, 6, "#8a8088"); R(96, 121, 64, 2, "#3a3438");
+    [[64, 20], [176, 20]].forEach(function (b) { R(b[0] - 2, b[1] - 2, 20, 3, "#8a6a3a"); R(b[0], b[1], 16, 70, "#a02030"); R(b[0], b[1], 2, 70, "#c04050"); R(b[0] + 14, b[1], 2, 70, "#701020"); R(b[0] + 4, b[1] + 24, 8, 10, "#d8b040"); R(b[0] + 6, b[1] + 26, 4, 6, "#a02030"); tri(b[0], b[1] + 70, 16, 8, "#a02030", 1); });
+    BG_TORCH.forEach(function (t) { R(t[0] - 2, t[1], 4, 16, "#5a3a1a"); R(t[0] - 1, t[1], 1, 16, "#7a5a2a"); R(t[0] - 5, t[1] - 2, 10, 3, "#6a6068"); R(t[0] - 4, t[1] + 14, 8, 3, "#6a6068"); });
+    R(0, 156, 256, 4, "#1a1418");
+    var fy = 160, fh = 6, frow = 0;
+    while (fy < 240) {
+      var fw = fh * 3, foff = (frow & 1) ? fw / 2 : 0;
+      for (x = -foff; x < 256; x += fw) { var fc = ["#4e464c", "#585056", "#524a50"][Math.floor(Rn() * 3)]; R(x, fy, fw - 1, fh - 1, fc); R(x, fy, fw - 1, 1, colMul(fc, 1.18)); }
+      R(0, fy + fh - 1, 256, 1, "#2e282c"); fy += fh; fh = Math.min(18, fh + 2); frow++;
+    }
+    for (y = 160; y < 240; y++) { var hwc = 14 + (y - 160) * 0.6; R(128 - hwc, y, hwc * 2, 1, (y & 3) ? "#8a1c28" : "#7a1622"); R(128 - hwc - 2, y, 2, 1, "#d8b040"); R(128 + hwc, y, 2, 1, "#d8b040"); }
+  } else {   // そうげん（field・3d）
+    vgrad(0, 132, SKY);
+    if (night) {
+      for (i = 0; i < 80; i++) { var stx = Rn() * 256, sty = Rn() * 100; R(stx, sty, 1, 1, i % 5 ? "#8890c8" : "#ffffff"); }
+      disc(204, 28, 10, "#a8a070"); disc(204, 28, 9, "#f4ecc0"); disc(200, 25, 2, "#d8cc98"); disc(208, 32, 1, "#d8cc98"); disc(207, 23, 1, "#d8cc98");
+    } else { cloud(44, 36, 10); cloud(150, 24, 13); cloud(226, 52, 8); cloud(98, 64, 6); }
+    var hf = function (xx) { return 26 + 16 * Math.sin(xx * 0.031 + 1) + 10 * Math.sin(xx * 0.077 + 0.4) + 5 * Math.sin(xx * 0.19); };
+    for (x = 0; x < 256; x++) {
+      var h = Math.max(4, Math.round(hf(x))), lit = hf(x + 1) > hf(x);
+      R(x, 128 - h, 1, h, night ? (lit ? "#2a3a64" : "#1e2c50") : (lit ? "#6a86c8" : "#4c66a8"));
+      if (h > 38) R(x, 128 - h, 1, Math.min(h - 36, 8), night ? (lit ? "#8898c0" : "#6878a0") : (lit ? "#f0f6ff" : "#c8d4ec"));
+    }
+    for (x = 0; x < 256; x++) { var h2 = Math.round(9 + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.13 + 2)); R(x, 136 - h2, 1, h2, night ? "#10281a" : "#2e7030"); }
+    for (x = -4; x < 260; x += 6 + Math.floor(Rn() * 4)) { var ty2 = 136 - Math.round(9 + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.13 + 2)), tr = 3 + Math.floor(Rn() * 3); disc(x, ty2, tr, night ? "#0c2014" : "#245a26"); disc(x - 1, ty2 - 1, tr - 1, night ? "#16301e" : "#3a8236"); R(x - 1, ty2 - tr + 1, 2, 1, night ? "#1e3a26" : "#5aa448"); }
+    vgrad(136, 240, night ? ["#1e3a2a", "#1a3426", "#172e22", "#14281e", "#11231a", "#0e1e16"] : ["#6ab04c", "#5ca444", "#4e983c", "#428c34", "#38802e", "#2e7428"]);
+    for (y = 136; y < 240; y++) {   // こみち
+      var tq = (y - 136) / 104, half = 2 + tq * tq * 46, cxp = 128 + Math.sin(tq * 3) * 6 * (1 - tq);
+      for (x = Math.floor(cxp - half - 2); x <= cxp + half + 2; x++) {
+        var ed = Math.abs(x - cxp) - half; if (ed > 0 && bay(x, y) < ed / 2.5) continue;
+        cg.fillStyle = night ? ((x + y) % 7 ? "#3a3630" : "#2e2a26") : (((x * 3 + y * 5) % 11) ? (tq < 0.5 ? "#d4b87c" : "#c8a870") : "#a88a58"); cg.fillRect(x, y, 1, 1);
+      }
+    }
+    for (i = 0; i < 170; i++) {   // くさ
+      var gy = 138 + Math.pow(Rn(), 0.7) * 100, gx = Rn() * 256, sc3 = 0.6 + (gy - 136) / 104 * 2.2;
+      var tq2 = (gy - 136) / 104, half2 = 2 + tq2 * tq2 * 46, cx3 = 128 + Math.sin(tq2 * 3) * 6 * (1 - tq2);
+      if (Math.abs(gx - cx3) < half2 + 2) continue;
+      var dkc = night ? "#0a1a10" : "#2a6a22", ltc = night ? "#2a4a34" : "#7cc060";
+      R(gx, gy - 2 * sc3, Math.max(1, sc3 * 0.6), 2 * sc3, dkc); R(gx - sc3, gy - sc3, Math.max(1, sc3 * 0.6), sc3, dkc); R(gx + sc3, gy - 1.4 * sc3, Math.max(1, sc3 * 0.6), 1.4 * sc3, dkc);
+      R(gx, gy - 2 * sc3, 1, 1, ltc);
+      if (i % 11 == 0) { R(gx + 2, gy - 3 * sc3, Math.max(1, sc3 * 0.7), Math.max(1, sc3 * 0.7), night ? "#5a5870" : (i % 2 ? "#ffe040" : "#f070a0")); }
+    }
+  }
+  return c;
+}
+var BG_TORCH = [[40, 84], [216, 84]];
+var BG_CRYS = [[34, 178], [222, 182], [90, 160], [170, 158]];
+function drawBattleBg(kind) {
+  var night = isNight() && kind == "field";   // もとの ゲームも よるの せんとうで くらく なるのは field だけ
+  var key = kind + (night ? "n" : "d");
+  if (!bgCache2[key]) bgCache2[key] = bgCanvas(kind, night);
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.drawImage(bgCache2[key], 0, 0, 512, 480);
+  var i, f = frame;
+  if (kind == "tower") {
+    for (i = 0; i < 2; i++) {
+      var tx = BG_TORCH[i][0] * 2, ty = BG_TORCH[i][1] * 2, ff = (f >> 2) % 3;
+      var gl = g.createRadialGradient(tx, ty - 10, 4, tx, ty - 10, 56 + ff * 3); gl.addColorStop(0, "rgba(255,170,70,0.35)"); gl.addColorStop(1, "rgba(255,120,40,0)");
+      g.fillStyle = gl; g.fillRect(tx - 70, ty - 80, 140, 140);
+      g.fillStyle = "#c83a10"; g.fillRect(tx - 8, ty - 22 - ff * 2, 16, 20 + ff * 2);
+      g.fillStyle = "#ff8a20"; g.fillRect(tx - 6, ty - 18 - ff * 3 + (ff == 1 ? 2 : 0), 12, 16 + ff);
+      g.fillStyle = "#ffe060"; g.fillRect(tx - 2, ty - 12 - ff, 4, 10);
+      if ((f >> 3) & 1) { g.fillStyle = "#ffd080"; g.fillRect(tx - 4 + ff * 4, ty - 32 - ((f >> 1) % 8), 2, 2); }
+    }
+  } else if (kind == "cave") {
+    for (i = 0; i < BG_CRYS.length; i++) {
+      var cx = BG_CRYS[i][0] * 2, cy = BG_CRYS[i][1] * 2 - 6, a = 0.18 + 0.14 * Math.sin(f / 14 + i * 1.7);
+      var cgl = g.createRadialGradient(cx, cy, 2, cx, cy, 40); cgl.addColorStop(0, "rgba(120,230,255," + a + ")"); cgl.addColorStop(1, "rgba(120,230,255,0)");
+      g.fillStyle = cgl; g.fillRect(cx - 40, cy - 40, 80, 80);
+      if (((f >> 4) + i) % 5 == 0) { g.fillStyle = "#e8fcff"; g.fillRect(cx - 2, cy - 10, 2, 2); }
+    }
+  } else if (kind == "shrine") {
+    var pa = 0.22 + 0.12 * Math.sin(f / 16);
+    var og2 = g.createRadialGradient(256, 188, 4, 256, 188, 70); og2.addColorStop(0, "rgba(190,160,255," + pa + ")"); og2.addColorStop(1, "rgba(160,120,255,0)");
+    g.fillStyle = og2; g.fillRect(180, 110, 152, 152);
+    g.fillStyle = "rgba(140,120,255," + (0.10 + 0.08 * Math.sin(f / 10)) + ")"; g.beginPath(); g.ellipse(256, 316, 100, 22, 0, 0, 7); g.fill();
+  } else if (night) {   // ほしが またたく
+    var Rs = bbRand(91);
+    for (i = 0; i < 14; i++) { var sx = Math.floor(Rs() * 256) * 2, sy = Math.floor(Rs() * 100) * 2; if (((f >> 3) + i * 3) % 7 == 0) { g.fillStyle = "#ffffff"; g.fillRect(sx, sy, 2, 2); g.fillStyle = "rgba(255,255,255,0.5)"; g.fillRect(sx - 2, sy, 6, 2); g.fillRect(sx, sy - 2, 2, 6); } }
+  }
+  g.restore();
+}
+// たきび（リメイク）: 16×16。ほのおは 3コマ、まき と いしの かこい、ゆらぐ あかり、ひのこ
+var FIRE16 = [
+  ["................", ".......r........", "......rr....r...", "......ror..rr...", ".....rooor.ror..", "..r..royyrroor..", "..rrrroyyyooor..", "...rooyywyyor...", "...royywwyyor...", "....oyywwyyo....", "....royyyyor...."],
+  ["................", "........r.......", "...r....rr......", "...rr..ror......", "..ror.roor......", "..roorroyyor..r.", "..roooyyyyorrrr.", "...royyywyyoor..", "...royywwyyor...", "....oyywwyyo....", "....royyyyor...."]
+];
+FIRE16.push(FIRE16[0].map(function (r) { return r.split("").reverse().join(""); }));
+var FIRE16_BASE = ["...kBBroorBBk...", "..pkBBBkkBBBkp..", ".qppkBBBBBBkppq.", ".pqpppkkkkpppqp."];
+var FIRE_COL = { r: "#e84a18", o: "#ff9a20", y: "#ffe060", w: "#fff8c0", k: "#4a2a14", B: "#8a5428", p: "#7a7a88", q: "#b0b0c0" };
+// たからばこ（リメイク）: きの はこに きんの おび・かざりがね・カギあな。あけた あとは ふたが うしろに ひらく
+var chestCv = [];
+function chestIcon(open) {
+  open = open ? 1 : 0;
+  if (chestCv[open]) return chestCv[open];
+  var c = document.createElement("canvas"); c.width = 32; c.height = 32;
+  var q = c.getContext("2d"), m = [], i, j;
+  for (j = 0; j < 16; j++) { m.push([]); for (i = 0; i < 16; i++) m[j].push(null); }
+  function P(x, y, w, h, col) { for (var yy = y; yy < y + h; yy++) for (var xx = x; xx < x + w; xx++) m[yy][xx] = col; }
+  var B = "#b06a2a", b = "#7a4418", d = "#4e2a10", jl = "#d8904a", Y = "#ffd040", y = "#c08a20", w = "#fff4b0", E = "#201008";
+  // はこ（したの ぶぶん）
+  P(1, 8, 14, 6, B); P(1, 8, 14, 1, jl); P(1, 13, 14, 1, b); P(13, 9, 2, 4, b);
+  P(2, 11, 11, 1, b);   // いたの つなぎめ
+  if (!open) {
+    P(3, 3, 10, 1, jl); P(2, 4, 12, 1, jl); P(1, 5, 14, 2, B); P(1, 7, 14, 1, b); P(13, 5, 2, 2, b);   // まるい ふた
+    P(4, 4, 2, 1, w);   // ふたの つや
+  } else {
+    P(2, 0, 12, 1, y); P(2, 1, 12, 4, d); P(2, 2, 12, 1, b); P(2, 4, 12, 1, "#3a1e0a");   // うしろに ひらいた ふたの うらがわ
+    P(1, 5, 14, 3, "#2a1408"); P(1, 5, 14, 1, "#4e2a10"); P(2, 7, 12, 1, "#120804");   // からっぽの なか
+    P(1, 5, 1, 3, y); P(14, 5, 1, 3, y);
+  }
+  // きんの ふち・たての おび（あけた あとは はこと ふたに わかれる）
+  P(1, 8, 14, 1, Y); P(1, 9, 14, 1, y);
+  [3, 11].forEach(function (x) {
+    if (open) { P(x, 8, 2, 6, Y); P(x, 8, 1, 6, w); P(x + 1, 9, 1, 5, y); P(x, 0, 2, 5, y); }
+    else { P(x, 3, 2, 11, Y); P(x, 3, 1, 11, w); P(x + 1, 9, 1, 5, y); }
+  });
+  P(1, 12, 2, 2, Y); P(13, 12, 2, 2, y);   // すみの かなぐ
+  if (!open) { P(5, 6, 6, 6, "#5a3008"); P(6, 7, 4, 4, Y); P(6, 7, 4, 1, w); P(9, 8, 1, 3, y); P(7, 8, 2, 1, E); P(7, 9, 2, 1, E); P(7, 10, 1, 1, E); }   // カギあな
+  else { P(6, 8, 4, 2, Y); P(6, 8, 4, 1, w); }
+  // かげ と りんかく
+  q.fillStyle = "rgba(0,0,0,0.35)"; q.fillRect(4, 28, 26, 3);
+  q.fillStyle = "#180c06";
+  for (j = 0; j < 16; j++) for (i = 0; i < 16; i++) {
+    if (m[j][i]) continue;
+    if ((i > 0 && m[j][i - 1]) || (i < 15 && m[j][i + 1]) || (j > 0 && m[j - 1][i]) || (j < 15 && m[j + 1][i])) q.fillRect(i * 2, j * 2, 2, 2);
+  }
+  for (j = 0; j < 16; j++) for (i = 0; i < 16; i++) if (m[j][i]) { q.fillStyle = m[j][i]; q.fillRect(i * 2, j * 2, 2, 2); }
+  return (chestCv[open] = c);
+}
+// まちの ランプ（リメイク）: てつの はしらに ガラスの ランタン。よるは ひかりを のせる（drawLampGlow）
+var lampCv = null;
+function drawLamp(X, Y) {
+  if (!lampCv) {
+    lampCv = document.createElement("canvas"); lampCv.width = 32; lampCv.height = 32;
+    var q = lampCv.getContext("2d");
+    var P = ["......kkkk......", ".....kmmmmk.....", "....kmllllmk....", "....kgwyyogk....", "....kgyyyogk....", "....kgyyoogk....", "....kgoooogk....", "....kmmmmmmk....",
+      ".....kkmmkk.....", "......kmlk......", "......kmlk......", "......kmlk......", "......kmlk......", ".....kkmlkk.....", "....kmmmmmmk....", "....kkkkkkkk...."];
+    var C = { k: "#14101c", m: "#3a3848", l: "#6a6880", g: "#c89030", w: "#fffce0", y: "#ffe070", o: "#ffb040" };
+    for (var j = 0; j < 16; j++) for (var i = 0; i < 16; i++) { var c = P[j].charAt(i); if (c != ".") { q.fillStyle = C[c]; q.fillRect(i * 2, j * 2, 2, 2); } }
+  }
+  g.drawImage(lampCv, X, Y);
+  var fl = 0.18 + 0.06 * Math.sin(frame / 9 + X * 0.1);   // ほのおが すこし ゆれる
+  g.fillStyle = "rgba(255,220,120," + fl + ")"; g.fillRect(X + 10, Y + 6, 12, 8);
+}
+function drawLampGlow(X, Y) {
+  var r = 46 + 3 * Math.sin(frame / 9 + X * 0.1), gl = g.createRadialGradient(X + 16, Y + 10, 2, X + 16, Y + 10, r);
+  gl.addColorStop(0, "rgba(255,210,120,0.55)"); gl.addColorStop(0.4, "rgba(255,180,90,0.18)"); gl.addColorStop(1, "rgba(255,160,80,0)");
+  g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = gl; g.fillRect(X + 16 - r, Y + 10 - r, r * 2, r * 2); g.restore();
+  g.drawImage(lampCv, 8, 4, 16, 12, X + 8, Y + 4, 16, 12);   // ランタンは くらく しない
+}
+
+// ダンジョンの タイル（リメイク）: かべは したが ゆかなら「かお」（れんが・いわはだ）、それいがいは「うえ」。ゆかには かべの かげ
+var DUN = {
+  tower: { cap: ["#302a36", "#24202a", "#423a4a"], face: ["#7a7080", "#665e6e", "#9a92a2", "#2e2834"], floor: ["#6a6470", "#625c68", "#7e7884", "#46404c"] },
+  cave: { cap: ["#3c2c20", "#2c2016", "#52402e"], face: ["#7a5a3a", "#64482e", "#9a7650", "#2e2014"], floor: ["#5a4632", "#523e2c", "#6e5840", "#3a2c1e"] },
+  shrine: { cap: ["#3a3460", "#2a2648", "#4e4878"], face: ["#7a78a8", "#64628e", "#a4a2cc", "#2a2850"], floor: ["#46407a", "#3e386c", "#5a5494", "#2a2652"] }
+};
+var dunCache = {};
+function dunCv(key, fn) {
+  if (!dunCache[key]) { var c = document.createElement("canvas"); c.width = 32; c.height = 32; var q = c.getContext("2d"); fn(function (i, j, w, h, col) { q.fillStyle = col; q.fillRect(i * 2, j * 2, w * 2, h * 2); }, q); dunCache[key] = c; }
+  return dunCache[key];
+}
+function dunFloor(kind, v, sh) {   // v: もよう 0〜3、sh: 1=うえに かべ 2=ひだりに かべ
+  var C = DUN[kind].floor;
+  return dunCv(kind + "F" + v + "_" + sh, function (P, q) {
+    var R = bbRand(v * 31 + kind.length * 7 + 5), i, j;
+    if (kind == "tower") {
+      for (j = 0; j < 2; j++) for (i = 0; i < 2; i++) { var sc = ((i + j + v) & 1) ? C[0] : C[1]; P(i * 8, j * 8, 8, 8, C[3]); P(i * 8, j * 8, 7, 7, sc); P(i * 8, j * 8, 7, 1, C[2]); P(i * 8, j * 8, 1, 7, C[2]); }
+      if (v == 3) { P(3, 10, 2, 1, C[3]); P(5, 11, 1, 2, C[3]); P(6, 13, 1, 1, C[3]); }
+    } else if (kind == "cave") {
+      P(0, 0, 16, 16, C[0]);
+      for (i = 0; i < 9; i++) P(Math.floor(R() * 16), Math.floor(R() * 16), 1, 1, R() < 0.5 ? C[1] : C[2]);
+      if (v & 1) { var rx = 3 + Math.floor(R() * 8), ry = 4 + Math.floor(R() * 8); P(rx, ry + 1, 3, 1, C[3]); P(rx, ry, 3, 1, C[2]); }
+      if (v == 2) { P(9, 3, 4, 1, C[1]); P(2, 12, 3, 1, C[1]); }
+    } else {
+      P(0, 0, 16, 16, C[3]); P(0, 0, 15, 15, C[(v & 1) ? 1 : 0]); P(0, 0, 15, 1, C[2]); P(0, 0, 1, 15, C[2]);
+      P(7, 4, 1, 1, C[2]); P(6, 5, 3, 1, C[2]); P(5, 6, 5, 1, C[2]); P(4, 7, 7, 1, C[2]); P(5, 8, 5, 1, C[1]); P(6, 9, 3, 1, C[1]); P(7, 10, 1, 1, C[1]);
+      P(1, 1, 1, 1, "#c8a040"); P(13, 13, 1, 1, "#8a7028");
+    }
+    q.fillStyle = "rgba(0,0,0,0.38)";
+    if (sh & 1) { q.fillRect(0, 0, 32, 6); q.fillStyle = "rgba(0,0,0,0.18)"; q.fillRect(0, 6, 32, 4); q.fillStyle = "rgba(0,0,0,0.38)"; }
+    if (sh & 2) q.fillRect(0, 0, 4, 32);
+  });
+}
+function dunFace(kind, v) {   // うえ 4ドットは かべの うえ、のこりが かお
+  var C = DUN[kind].face, K = DUN[kind].cap;
+  return dunCv(kind + "W" + v, function (P) {
+    var R = bbRand(v * 17 + kind.length * 3 + 1), i, j;
+    P(0, 0, 16, 4, K[0]); P(0, 0, 16, 1, K[2]); P(0, 3, 16, 1, "#100c14");
+    if (kind == "tower") {
+      for (j = 0; j < 3; j++) for (i = -1; i < 3; i++) { var bx = i * 8 + ((j & 1) ? 4 : 0), bc = ((i + j + v) % 3 == 0) ? C[1] : C[0]; P(bx, 4 + j * 4, 8, 4, C[3]); P(bx, 4 + j * 4, 7, 3, bc); P(bx, 4 + j * 4, 7, 1, C[2]); }
+      P(0, 15, 16, 1, "#1a1620");
+    } else if (kind == "cave") {
+      P(0, 4, 16, 12, C[0]); P(0, 4, 16, 2, C[2]); P(0, 12, 16, 3, C[1]);
+      for (i = 0; i < 3; i++) { var sx = Math.floor(R() * 13), sy = 6 + Math.floor(R() * 6); P(sx, sy, 3 + Math.floor(R() * 3), 1, C[3]); P(sx, sy - 1, 2, 1, C[2]); }
+      for (i = 0; i < 16; i += 2) P(i, 15, 1 + (i * 7 + v) % 2, 1, C[3]);
+    } else {
+      for (j = 0; j < 2; j++) for (i = -1; i < 2; i++) { var sx2 = i * 8 + ((j & 1) ? 4 : 0); P(sx2, 4 + j * 6, 8, 6, C[3]); P(sx2, 4 + j * 6, 7, 5, ((i + j) & 1) ? C[1] : C[0]); P(sx2, 4 + j * 6, 7, 1, C[2]); }
+      P(0, 6, 16, 1, "#c8a040"); P(0, 15, 16, 1, "#1a1836");
+    }
+  });
+}
+function dunCap(kind, m) {   // m: 1=うえ 2=ひだり 4=みぎ が ゆか
+  var K = DUN[kind].cap;
+  return dunCv(kind + "C" + m, function (P) {
+    P(0, 0, 16, 16, K[0]);
+    if (kind == "tower") { for (var j = 0; j < 16; j += 8) for (var i = 0; i < 16; i += 8) { P(i, j, 8, 1, K[1]); P(i, j, 1, 8, K[1]); P(i + 1, j + 1, 6, 1, K[2]); } }
+    else if (kind == "cave") { var R = bbRand(m * 13 + 3); for (var t = 0; t < 7; t++) { var x = Math.floor(R() * 14), y = Math.floor(R() * 14); P(x, y, 3, 2, K[1]); P(x, y, 2, 1, K[2]); } }
+    else { P(4, 4, 8, 8, K[1]); P(5, 5, 6, 6, K[0]); P(7, 7, 2, 2, K[2]); }
+    if (m & 1) { P(0, 0, 16, 1, "#100c14"); P(0, 1, 16, 1, K[2]); }
+    if (m & 2) P(0, 0, 1, 16, "#100c14");
+    if (m & 4) P(15, 0, 1, 16, "#100c14");
+  });
+}
+function dunStairs(kind, up) {
+  var C = DUN[kind].face, F = DUN[kind].floor;
+  return dunCv(kind + (up ? "U" : "D"), function (P) {
+    if (up) {
+      P(0, 0, 16, 16, F[3]);
+      for (var s = 0; s < 4; s++) { var y = 12 - s * 4, x = s * 3; P(x, y, 16 - x, 4, C[1]); P(x, y, 16 - x, 1, C[2]); P(x, y + 3, 16 - x, 1, C[3]); }
+      P(0, 0, 1, 16, "#100c14");
+    } else {
+      P(0, 0, 16, 16, F[0]); P(1, 1, 14, 14, "#0a0810");
+      for (var d = 0; d < 4; d++) { var dy = 2 + d * 3, dw = 12 - d * 2; P(2 + d, dy, dw, 2, rgbStr(rgbMul(hexRGB(C[0]), 0.9 - d * 0.2))); P(2 + d, dy, dw, 1, rgbStr(rgbMul(hexRGB(C[2]), 0.9 - d * 0.2))); }
+    }
+  });
+}
+function dunExit(kind) {
+  var C = DUN[kind].face;
+  return dunCv(kind + "E", function (P) {
+    P(0, 0, 16, 16, DUN[kind].floor[0]);
+    P(2, 1, 12, 15, C[3]); P(3, 2, 10, 14, C[1]);
+    P(4, 3, 8, 13, "#fff0b0"); P(5, 4, 6, 12, "#fffadc"); P(4, 3, 8, 1, "#ffe080");
+    P(6, 8, 4, 1, "#c89030"); P(5, 9, 6, 1, "#c89030"); P(7, 10, 2, 3, "#c89030");   // うえむきの やじるし
+  });
+}
+function drawDun(kind, t, mx, my, X, Y) {
+  var rows = MAPS[area].rows, H = rows.length, W = rows[0].length;
+  function wall(x, y) { return x < 0 || y < 0 || x >= W || y >= H || rows[y].charAt(x) == "#"; }
+  var v = (mx * 7 + my * 13) & 3, wv = (frame >> 4) & 1;
+  if (t == "#") {
+    if (!wall(mx, my + 1)) g.drawImage(dunFace(kind, v & 1), X, Y);
+    else g.drawImage(dunCap(kind, (wall(mx, my - 1) ? 0 : 1) | (wall(mx - 1, my) ? 0 : 2) | (wall(mx + 1, my) ? 0 : 4)), X, Y);
+    return true;
+  }
+  g.drawImage(dunFloor(kind, v, (wall(mx, my - 1) ? 1 : 0) | (wall(mx - 1, my) ? 2 : 0)), X, Y);
+  if (t == "U" || t == "D") { g.drawImage(dunStairs(kind, t == "U"), X, Y); return true; }
+  if (t == "E") { g.drawImage(dunExit(kind), X, Y); return true; }
+  if (t == "i") {   // いやしの いずみ
+    var FC = DUN[kind].face;
+    g.fillStyle = "#100c14"; g.beginPath(); g.ellipse(X + 16, Y + 18, 14, 11, 0, 0, 7); g.fill();
+    g.fillStyle = FC[2]; g.beginPath(); g.ellipse(X + 16, Y + 17, 13, 10, 0, 0, 7); g.fill();
+    g.fillStyle = "#2a6ad0"; g.beginPath(); g.ellipse(X + 16, Y + 18, 10, 7, 0, 0, 7); g.fill();
+    g.fillStyle = "#5aa8f0"; g.beginPath(); g.ellipse(X + 15, Y + 17, 7, 4, 0, 0, 7); g.fill();
+    g.fillStyle = "#e0f4ff"; g.fillRect(X + 9 + wv * 8, Y + 15, 4, 2); g.fillRect(X + 19 - wv * 6, Y + 20, 2, 2);
+    return true;
+  }
+  if (t == "S") {   // スイッチ（もとと おなじく flags & 64 で いろが かわる）
+    var on = !(flags & 64);
+    g.fillStyle = "#100c14"; g.fillRect(X + 6, Y + 18, 20, 10);
+    g.fillStyle = "#6a6470"; g.fillRect(X + 7, Y + 19, 18, 8); g.fillStyle = "#8a8490"; g.fillRect(X + 7, Y + 19, 18, 2);
+    g.fillStyle = "#100c14"; g.fillRect(X + 14, Y + (on ? 6 : 12), 4, on ? 14 : 8);
+    g.fillStyle = on ? "#e8b040" : "#7a7480"; g.fillRect(X + 15, Y + (on ? 7 : 13), 2, on ? 12 : 6);
+    g.fillStyle = "#100c14"; g.fillRect(X + 12, Y + (on ? 3 : 9), 8, 6); g.fillStyle = on ? "#ff4040" : "#666"; g.fillRect(X + 13, Y + (on ? 4 : 10), 6, 4);
+    return true;
+  }
+  if (t == "K" || t == "L") {   // とびら。K は flags & 64 で ひらく、L は quest & 128 で カギが みどりに なる（もとと おなじ）
+    var FC2 = DUN[kind].face, open = t == "K" && (flags & 64);
+    g.fillStyle = "#100c14"; g.fillRect(X + 2, Y + 1, 28, 31);
+    g.fillStyle = FC2[2]; g.fillRect(X + 3, Y + 2, 26, 30);
+    if (open) { g.fillStyle = "#0a0810"; g.fillRect(X + 7, Y + 6, 18, 26); g.fillStyle = "#5a3a1e"; g.fillRect(X + 7, Y + 6, 4, 26); }
+    else {
+      g.fillStyle = "#5a3a1e"; g.fillRect(X + 7, Y + 6, 18, 26); g.fillStyle = "#7a5228"; for (var pl = 0; pl < 3; pl++) g.fillRect(X + 8 + pl * 6, Y + 6, 4, 26);
+      g.fillStyle = "#3a3440"; g.fillRect(X + 7, Y + 11, 18, 3); g.fillRect(X + 7, Y + 24, 18, 3);
+      var lc = t == "L" && (quest & 128) ? "#3c3" : "#fc3";
+      g.fillStyle = "#100c14"; g.fillRect(X + 11, Y + 14, 10, 10); g.fillStyle = lc; g.fillRect(X + 12, Y + 15, 8, 8); g.fillStyle = "#100c14"; g.fillRect(X + 15, Y + 17, 2, 4);
+    }
+    return true;
+  }
+  if (t == "B") { if (bossDead == 0) pix(X - 2, Y + 1, SHAPE[8], { X: "#e33", o: "#ff6" }, 3); return true; }
+  if (t == "Z") { if (kind == "cave" ? !(flags & 2) : !(flags & 4)) pix(X - 2, Y + 1, kind == "cave" ? SHAPE[9] : SHAPE[16], kind == "cave" ? { X: "#3c6", o: "#ff6" } : { X: "#c6a", o: "#ff6" }, 3); return true; }
+  return t == ".";
+}
+var fireBaseCv = null;
+function drawBonfire(X, Y) {
+  var fl = (frame >> 2) % 3, glow = 0.30 + ((frame >> 1) % 4) * 0.04;
+  var rg = g.createRadialGradient(X + 16, Y + 18, 2, X + 16, Y + 18, 34);
+  rg.addColorStop(0, "rgba(255,180,80," + glow + ")"); rg.addColorStop(1, "rgba(255,120,40,0)");
+  g.fillStyle = rg; g.fillRect(X - 18, Y - 16, 68, 68);
+  if (!fireBaseCv) {   // まきと いし（くろい りんかく つき）は 1かいだけ かいて おぼえる
+    fireBaseCv = document.createElement("canvas"); fireBaseCv.width = 36; fireBaseCv.height = 36;
+    var cg = fireBaseCv.getContext("2d"), P = ["", "", "", "", "", "", "", "", "", "", ""].map(function () { return "................"; }).concat(FIRE16_BASE, ["................"]);
+    var at = function (i, j) { return (i < 0 || j < 0 || i >= 16 || j >= 16) ? "." : P[j].charAt(i); };
+    var base = function (c) { return c == "k" || c == "B" || c == "p" || c == "q"; };
+    cg.fillStyle = "#181008";
+    for (var j0 = 0; j0 < 17; j0++) for (var i0 = -1; i0 <= 16; i0++) if (!base(at(i0, j0)) && (base(at(i0 - 1, j0)) || base(at(i0 + 1, j0)) || base(at(i0, j0 + 1)))) cg.fillRect(2 + i0 * 2, 2 + j0 * 2, 2, 2);
+    for (var j1 = 0; j1 < 16; j1++) for (var i1 = 0; i1 < 16; i1++) { var c1 = at(i1, j1); if (base(c1)) { cg.fillStyle = FIRE_COL[c1]; cg.fillRect(2 + i1 * 2, 2 + j1 * 2, 2, 2); } }
+  }
+  g.drawImage(fireBaseCv, X - 2, Y - 2);
+  var F = FIRE16[fl].concat(FIRE16_BASE);
+  for (var j = 0; j < F.length; j++) for (var i = 0; i < 16; i++) {
+    var c = F[j].charAt(i);
+    if (c == "r" || c == "o" || c == "y" || c == "w") { g.fillStyle = FIRE_COL[c]; g.fillRect(X + i * 2, Y + j * 2, 2, 2); }
+  }
+  for (var sp = 0; sp < 3; sp++) {   // ひのこ
+    var t = (frame + sp * 11) % 33;
+    g.fillStyle = t < 20 ? "#ffe060" : "#e84a18";
+    g.fillRect(X + 10 + ((sp * 7 + (t >> 2)) % 12), Y + 8 - t, 2, 2);
+  }
+}
+// みずの ふち（りくに となりあう がわに なみうちぎわを かく）
+function drawShore(mx, my, X, Y) {
+  var dd = [[0, -1], [0, 1], [-1, 0], [1, 0]], wv = (frame >> 4) & 1;
+  for (var k = 0; k < 4; k++) {
+    var n = tile(mx + dd[k][0], my + dd[k][1]);
+    if (n == "w" || n == "~" || n == "b" || n == "=") continue;
+    var bx = dd[k][0] == 1 ? X + 26 : X, by = dd[k][1] == 1 ? Y + 26 : Y, bw = dd[k][0] ? 6 : 32, bh = dd[k][1] ? 6 : 32;
+    g.fillStyle = "rgba(140,210,255,0.55)"; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = "#e8f8ff";
+    for (var s = 0; s < 32; s += 8) {
+      var o = (s + wv * 4) % 32;
+      if (dd[k][0]) g.fillRect(dd[k][0] == 1 ? X + 28 : X + 2, Y + o, 2, 4); else g.fillRect(X + o, dd[k][1] == 1 ? Y + 28 : Y + 2, 4, 2);
+    }
+  }
+}
 function drawTile(t, X, Y, kind) {
   var wv = (frame >> 4) & 1;
+  // リメイクの タイル（フィールド・まち）。ネオンの まち（カジノ）は き・みず・はし だけ
+  if (NT[kind]) {
+    var nk = t;
+    if (t == "w" || t == "~") nk = wv ? "w1" : "w0";
+    if (t == "=" || (t == "b" && kind == "field")) nk = "bridge";
+    if (t == "x" && kind == "town") nk = ".";
+    var neonT = kind == "town" && MAPS[area].theme == "neon";
+    if (kind == "town" && (t == "l" || t == "b") && !neonT) {   // ランプ と たきびは まえの えを つちの うえに
+      ntTile(kind, ".", X, Y);
+      if (t == "l") drawLamp(X, Y);   // リメイクの ランプ
+      else drawBonfire(X, Y);   // リメイクの たきび
+      return;
+    }
+    if (NT[kind][nk] && (!neonT || t == "t" || t == "~" || t == "=")) { ntTile(kind, nk, X, Y); return; }
+  }
   // 2021/01 ver2.4 8×8 の ドットえが ある タイルは それで かく。ネオンの まちは ふるいまま。2021/02 から 16×16（tile16）
   var kind8 = kind == "field" || kind == "town" || kind == "cave" || kind == "shrine" ? kind : "tower";
   var set8 = TILE8[kind8];
@@ -3644,24 +4802,38 @@ function draw() {
   g.fillStyle = "#000";
   g.fillRect(0, 0, 512, 480);
   if (fxShake > 0) g.setTransform(1, 0, 0, 1, rnd(9) - 4, rnd(9) - 4);
-  g.font = "18px monospace";
+  g.font = "bold 18px " + UIFONT;
   g.textBaseline = "top";
 
   if (mode == "title") {
+    // リメイク（2026/12）: よぞらの はいけい・きんいろの タイトル・ウィンドウの メニュー
+    var tsky = g.createLinearGradient(0, 0, 0, 480);
+    tsky.addColorStop(0, "#02031a"); tsky.addColorStop(0.6, "#1a2470"); tsky.addColorStop(1, "#3a2a5a");
+    g.fillStyle = tsky; g.fillRect(0, 0, 512, 480);
+    for (var st = 0; st < 60; st++) {   // ほし（ゆっくり またたく）
+      var sx = (st * 137) % 512, sy = (st * 71) % 300;
+      g.fillStyle = ((frame >> 3) + st) % 7 == 0 ? "#fff" : "#8890c8"; g.fillRect(sx, sy, st % 5 == 0 ? 2 : 1, st % 5 == 0 ? 2 : 1);
+    }
+    g.fillStyle = "#0a0c28";   // とおくの やまと とう の かげ
+    g.beginPath(); g.moveTo(0, 480); g.lineTo(0, 400); g.lineTo(90, 350); g.lineTo(170, 392); g.lineTo(260, 340); g.lineTo(350, 388); g.lineTo(430, 356); g.lineTo(512, 394); g.lineTo(512, 480); g.fill();
+    g.fillRect(392, 270, 22, 100); g.fillRect(386, 262, 34, 12); g.fillStyle = "#ffd24a"; g.fillRect(400, 290, 6, 8);
     // CanvasEdge のロゴ（せいしきロゴは くろなので しろい だいに のせる）
     g.fillStyle = "#fff";
-    g.fillRect(76, 56, 360, 76);
-    if (LOGO.complete && LOGO.naturalWidth > 0) g.drawImage(LOGO, 96, 74, 320, 40);
-    g.fillStyle = "#fc0";
-    g.font = "bold 44px monospace";
-    g.fillText("キャンバスクエスト", 58, 160);
-    g.font = "18px monospace";
-    g.fillStyle = "#fff";
-    g.fillText((sel == 0 ? "▶ " : "　") + "はじめから", 190, 280);
-    g.fillText((sel == 1 ? "▶ " : "　") + "つづきから", 190, 314);
-    g.fillText((sel == 2 ? "▶ " : "　") + "せつめいしょ", 190, 348);
-    g.fillStyle = "#888";
-    g.fillText("ver3.2", 226, 420);
+    g.fillRect(76, 40, 360, 76);
+    if (LOGO.complete && LOGO.naturalWidth > 0) g.drawImage(LOGO, 96, 58, 320, 40);
+    g.font = "bold 44px " + UIFONT;
+    g.fillStyle = "#180c00"; for (var ox = -3; ox <= 3; ox += 3) for (var oy = -3; oy <= 3; oy += 3) g.fillText("キャンバスクエスト", 58 + ox, 150 + oy);
+    var tgold = g.createLinearGradient(0, 150, 0, 194);
+    tgold.addColorStop(0, "#fff6b0"); tgold.addColorStop(0.5, "#ffc830"); tgold.addColorStop(1, "#c87010");
+    g.fillStyle = tgold; g.fillText("キャンバスクエスト", 58, 150);
+    box(176, 250, 160, 132);
+    g.font = "bold 18px " + UIFONT;
+    g.fillStyle = "#ffffff";
+    g.fillText((sel == 0 ? "▶ " : "　") + "はじめから", 194, 270);
+    g.fillText((sel == 1 ? "▶ " : "　") + "つづきから", 194, 304);
+    g.fillText((sel == 2 ? "▶ " : "　") + "せつめいしょ", 194, 338);
+    g.fillStyle = "#a0a8d8";
+    g.fillText("ver3.2 リメイク", 194, 440);
   }
 
   if (mode == "slotsel") {   // きろくの わく（2021/09）
@@ -3680,13 +4852,13 @@ function draw() {
     g.fillRect(24, 20, 464, 6);
     g.fillRect(24, 454, 464, 6);
     g.fillStyle = "#3a2a10";
-    g.font = "bold 22px monospace";
+    g.font = "bold 22px " + UIFONT;
     g.fillText(MANUAL[page][0], 48, 44);
-    g.font = "16px monospace";
+    g.font = "bold 16px " + UIFONT;
     for (var mi = 0; mi < MANUAL[page][1].length; mi++) g.fillText(MANUAL[page][1][mi], 48, 92 + mi * 28);
     g.fillText("せつめいしょ ver3.2", 48, 420);
     g.fillText((page > 0 ? "◀ " : "　") + (page + 1) + " / " + MANUAL.length + (page < MANUAL.length - 1 ? " ▶" : "　"), 370, 420);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
   }
 
   if (mode == "name") {
@@ -3722,7 +4894,9 @@ function draw() {
       for (var x = 0; x < 16; x++) {
         var mx = x + camX, my = y + camY;
         if (mx < 0 || my < 0 || mx >= W || my >= H) continue;
-        drawTile(rows[my].charAt(mx), x * 32, y * 32, kind);
+        var tch = rows[my].charAt(mx);
+        if (!((kind == "cave" || kind == "shrine" || kind == "tower") && drawDun(kind, tch, mx, my, x * 32, y * 32))) drawTile(tch, x * 32, y * 32, kind);   // リメイク: ダンジョン
+        if ((tch == "w" && kind == "field") || (tch == "~" && kind == "town" && MAPS[area].theme != "neon")) drawShore(mx, my, x * 32, y * 32);   // リメイク: なみうちぎわ
       }
     }
     if (tmap && area == "field") { var tmx = (tmap.x - camX) * 32, tmy = (tmap.y - camY) * 32; g.fillStyle = "#e33"; g.fillRect(tmx + 8, tmy + 14, 16, 4); g.fillRect(tmx + 14, tmy + 8, 4, 16); }   // ×じるし（2021/09）
@@ -3730,8 +4904,7 @@ function draw() {
       var c = CHEST[ci];
       if (c.m != area || kind == "3d") continue;
       var cx = (c.x - camX) * 32, cy = (c.y - camY) * 32;
-      if ((chests >> c.id) & 1) pixEdge(cx, cy, CHEST16_OPEN, { X: "#642", K: "#210" }, 2);   // 2021/05 もとの かたち＋りんかく
-      else pixEdge(cx, cy, CHEST16, { X: "#a62", Y: "#fc3" }, 2);
+      g.drawImage(chestIcon((chests >> c.id) & 1), cx, cy);   // リメイク: ふつう・カギつき・ミミックは もとと おなじく みわけが つかない
     }
     for (var n = 0; n < NPC.length; n++) {
       if (!npcOn(NPC[n]) || kind == "3d") continue;
@@ -3742,8 +4915,12 @@ function draw() {
     if (pet >= 0 && kind != "3d" && (petX != px || petY != py)) shadow((petX - camX) * 32, (petY - camY) * 32 - 4);
     if (pet >= 0 && kind != "3d" && (petX != px || petY != py)) pix((petX - camX) * 32 + 4, (petY - camY) * 32 + 6, SHAPE[ENEMY[pet][7]], { X: ENEMY[pet][8], o: "#fff" }, 2);
     if (kind != "3d") shadow((px - camX) * 32, (py - camY) * 32);
-    if (kind != "3d") person((px - camX) * 32, (py - camY) * 32, PAL[0], dir, walkFrame);
+    if (kind != "3d") person((px - camX) * 32, (py - camY) * 32, PAL[0], dir, walkFrame, 5);
     if (isNight() && kind != "3d") { g.fillStyle = "rgba(0, 0, 50, 0.5)"; g.fillRect(0, 0, 512, 480); }
+    if (isNight() && kind == "town" && MAPS[area].theme != "neon") for (var ly2 = 0; ly2 < 15; ly2++) for (var lx2 = 0; lx2 < 16; lx2++) {   // リメイク: よるの ランプの ひかり
+      var lmx = lx2 + camX, lmy = ly2 + camY;
+      if (lmx >= 0 && lmy >= 0 && lmx < W && lmy < H && rows[lmy].charAt(lmx) == "l") drawLampGlow(lx2 * 32, ly2 * 32);
+    }
     if (poison && kind != "3d") { g.fillStyle = "rgba(120, 0, 160, 0.22)"; g.fillRect(0, 0, 512, 480); }   // どく（2021/09）
     if (MAPS[area].theme == "dark") {
       g.fillStyle = "rgba(0, 0, 40, 0.55)"; g.fillRect(0, 0, 512, 480);
@@ -3770,7 +4947,7 @@ function draw() {
       box(8, 8, 496, 340);
       g.fillStyle = "#fff";
       g.fillText("まものずかん", 24, 22);
-      g.font = "16px monospace";
+      g.font = "bold 16px " + UIFONT;
       var zk = 0;
       for (var zi = 0; zi < ENEMY.length; zi++) {
         var zx = 24 + (zi % 2) * 240, zy = 50 + (zi >> 1) * 22;
@@ -3781,7 +4958,7 @@ function draw() {
         if ((metBits >> zi) & 1) { g.fillStyle = "#fc0"; g.fillText("★", zx + 200, zy); }
         if (zc > 0) zk++;
       }
-      g.font = "18px monospace";
+      g.font = "bold 18px " + UIFONT;
       g.fillStyle = "#aaa";
       g.fillText("たおした " + zk + "/" + ENEMY.length + "しゅるい　★は なかまに した", 24, 328);
     }
@@ -3804,24 +4981,28 @@ function draw() {
     }
     if (mode == "item" && msgs.length == 0) {
       var its2 = myItems();
-      box(140, 120, 340, 40 + its2.length * 34);
+      var ip0 = pgStart(isel, PG_ITEM), ipn = Math.min(PG_ITEM, its2.length - ip0), ipg = its2.length > PG_ITEM ? 30 : 0;
+      box(140, 120, 340, 40 + (its2.length > PG_ITEM ? PG_ITEM : ipn) * 34 + ipg);
       g.fillStyle = "#fff";
-      for (var ii2 = 0; ii2 < its2.length; ii2++) {
-        g.fillText((isel == ii2 ? "▶ " : "　") + its2[ii2][0], 160, 140 + ii2 * 34);
-        g.fillText(String(its2[ii2][1]), 440, 140 + ii2 * 34);
+      for (var ii2 = ip0; ii2 < ip0 + ipn; ii2++) {
+        g.fillText((isel == ii2 ? "▶ " : "　") + its2[ii2][0], 160, 140 + (ii2 - ip0) * 34);
+        g.fillText(String(its2[ii2][1]), 440, 140 + (ii2 - ip0) * 34);
       }
+      pgDraw(160, 140 + PG_ITEM * 34, isel, its2.length, PG_ITEM);
     }
     if (mode == "equip" && msgs.length == 0) {
       var eqs2 = myEquips();
-      box(140, 120, 340, 84 + eqs2.length * 34);
+      var ep0 = pgStart(isel, PG_EQUIP), epr = eqs2.length > PG_EQUIP ? PG_EQUIP : eqs2.length;   // ページが あるときは わくの おおきさを そろえる
+      box(140, 120, 340, 84 + epr * 34 + (eqs2.length > PG_EQUIP ? 30 : 0));
       g.fillStyle = "#fff";
-      for (var ei2 = 0; ei2 < eqs2.length; ei2++) {
+      for (var ei2 = ep0; ei2 < Math.min(eqs2.length, ep0 + PG_EQUIP); ei2++) {
         var ek2 = eqs2[ei2][0], ev2 = eqs2[ei2][1];
         var en2 = ek2 == "wpn" ? WEAPON[ev2][0] + (wpnPlus[ev2] ? "+" + wpnPlus[ev2] : "") : ek2 == "arm" ? ARMOR[ev2][0] + (armPlus[ev2] ? "+" + armPlus[ev2] : "") : ek2 == "shld" ? SHIELD[ev2][0] : ACC[ev2][0];
         var on2 = ek2 == "wpn" ? wpn == ev2 : ek2 == "arm" ? arm == ev2 : ek2 == "shld" ? shld == ev2 : acc == ev2;
-        g.fillText((isel == ei2 ? "▶ " : "　") + (on2 ? "E " : "　") + en2, 160, 140 + ei2 * 34);
+        g.fillText((isel == ei2 ? "▶ " : "　") + (on2 ? "E " : "　") + en2, 160, 140 + (ei2 - ep0) * 34);
       }
-      g.fillText("こうげき " + atkTotal() + "　しゅび " + defTotal(), 172, 150 + eqs2.length * 34);
+      g.fillText("こうげき " + atkTotal() + "　しゅび " + defTotal(), 172, 150 + epr * 34);
+      pgDraw(172, 180 + epr * 34, isel, eqs2.length, PG_EQUIP);
     }
     if ((mode == "yesno") && (msgs.length == 0 || asking())) {
       box(320, 200, 150, 100);
@@ -3884,13 +5065,15 @@ function draw() {
     }
     if (mode == "sell" && msgs.length == 0) {
       var sl3 = sellList();
-      box(120, 120, 380, 54 + sl3.length * 32);
+      var sp0 = pgStart(sel, PG_SELL), spAll = sl3.length + 1, spg = spAll > PG_SELL;   // 「やめる」も 1ぎょうに かぞえる
+      box(120, 120, 380, 22 + (spg ? PG_SELL : spAll) * 32 + (spg ? 30 : 0));
       g.fillStyle = "#fff";
-      for (var sli2 = 0; sli2 < sl3.length; sli2++) {
-        g.fillText((sel == sli2 ? "▶ " : "　") + sl3[sli2][0], 140, 138 + sli2 * 32);
-        g.fillText(sl3[sli2][1] + "G", 430, 138 + sli2 * 32);
+      for (var sli2 = sp0; sli2 < Math.min(spAll, sp0 + PG_SELL); sli2++) {
+        if (sli2 == sl3.length) { g.fillText((sel == sli2 ? "▶ " : "　") + "やめる", 140, 138 + (sli2 - sp0) * 32); continue; }
+        g.fillText((sel == sli2 ? "▶ " : "　") + sl3[sli2][0], 140, 138 + (sli2 - sp0) * 32);
+        g.fillText(sl3[sli2][1] + "G", 430, 138 + (sli2 - sp0) * 32);
       }
-      g.fillText((sel == sl3.length ? "▶ " : "　") + "やめる", 140, 138 + sl3.length * 32);
+      pgDraw(140, 138 + PG_SELL * 32, sel, spAll, PG_SELL);
     }
     if (mode == "shopyes" && (msgs.length == 0 || asking())) {
       box(300, 200, 160, 100);
@@ -3943,30 +5126,10 @@ function draw() {
   }
 
   if (mode == "battle") {
-    box(150, 40, 320, 230);
-    if (battleBg == "cave" || battleBg == "shrine") { g.fillStyle = "#211"; g.fillRect(158, 48, 304, 214); g.fillStyle = "#432"; for (var cl = 0; cl < 5; cl++) g.fillRect(170 + cl * 60, 60, 20, 8); }
-    else if (battleBg == "tower") { g.fillStyle = "#213"; g.fillRect(158, 48, 304, 214); g.fillStyle = "#324"; for (var bl = 0; bl < 6; bl++) g.fillRect(158, 60 + bl * 36, 304, 3); }
-    else if (battleBg == "town") { g.fillStyle = "#c96"; g.fillRect(158, 48, 304, 214); }
-    else {   // そうげん（2021/06 ver2.9 てんびょう・やま・くも）
-      g.fillStyle = "#6bf"; g.fillRect(158, 48, 304, 110);
-      g.save(); g.beginPath(); g.rect(158, 48, 304, 110); g.clip();   // やまと くもは わくの なかだけ
-      g.fillStyle = "#fff"; for (var cw = 0; cw < 3; cw++) g.fillRect(180 + cw * 100 + ((frame >> 5) % 20), 62 + (cw * 23) % 40, 44, 10);
-      g.fillStyle = "#4b4"; for (var mi = 0; mi < 5; mi++) { var mx = 140 + mi * 70, mh = 24 + (mi * 37) % 30; g.beginPath(); g.moveTo(mx, 158); g.lineTo(mx + 45, 158 - mh); g.lineTo(mx + 90, 158); g.fill(); }
-      g.restore();
-      g.fillStyle = "#3a3"; g.fillRect(158, 158, 304, 104);
-      for (var dy = 158; dy < 262; dy += 2) for (var dx = 158; dx < 462; dx += 2) if (((dx + dy) >> 1) % 2 == 0) { g.fillStyle = colMul("#3a3", ((dx * 7 + dy * 3) >> 1) % 5 == 0 ? 0.88 : 1.1); g.fillRect(dx, dy, 1, 1); }
-    }
-    if (isNight() && battleBg == "field") { g.fillStyle = "rgba(0,0,50,0.5)"; g.fillRect(158, 48, 304, 214); }   // よるの せんとう（2021/06）
-    if (!enemyGone && !(fxBlink > 0 && (frame & 2))) pix(214, 72, SHAPE[en[7]], { X: en[8], o: "#fff" }, 16, 8);   // りんかくは 8px（2021/06）
-    statusBox(8, 8);
-    if (pet >= 0) {
-      box(8, 146, 136, 72);
-      g.fillStyle = dispPh > 0 ? "#fff" : "#888";
-      g.font = "16px monospace";
-      g.fillText(ENEMY[pet][0], 22, 158);
-      g.fillText(dispPh > 0 ? "Lv " + petLv + "　HP " + dispPh : "たおれた", 22, 184);
-      g.font = "18px monospace";
-    }
+    // リメイク 2: はいけいは がめん いっぱい。まものは まんなかに たつ。ステータスは うえ、コマンドは した
+    drawBattleBg(battleBg);   // よるに くらく なるのは もとと おなじく field だけ
+    if (!enemyGone && !(fxBlink > 0 && (frame & 2))) battleMon(256, 318, en[7], en[8]);
+    battleStatus();
     if (petAsk && (msgs.length == 0 || asking())) {
       box(320, 200, 150, 100);
       g.fillStyle = "#fff";
@@ -3974,13 +5137,13 @@ function draw() {
       g.fillText((sel == 1 ? "▶ " : "　") + "いいえ", 340, 256);
     }
     if (msgs.length == 0 && !petAsk) {
-      box(8, 290, 220, 164);
+      box(16, 326, 196, 146);
       g.fillStyle = "#fff";
       var bcm = ["たたかう", "じゅもん", "どうぐ", "にげる"];
-      for (var bci = 0; bci < 4; bci++) g.fillText((sel == bci ? "▶ " : "　") + bcm[bci], 26, 310 + bci * 34);
+      for (var bci = 0; bci < 4; bci++) g.fillText((sel == bci ? "▶ " : "　") + bcm[bci], 34, 346 + bci * 30);
       if (bSpell) {
         var bs2 = mySpells();
-        var bsy = Math.min(290, 472 - (40 + bs2.length * 34));   // じゅもんが おおいと うえに のびる（2020/08）
+        var bsy = Math.min(326, 472 - (40 + bs2.length * 34));   // じゅもんが おおいと うえに のびる（2020/08）
         box(220, bsy, 284, 40 + bs2.length * 34);
         g.fillStyle = "#fff";
         for (var bsj = 0; bsj < bs2.length; bsj++) {
@@ -3990,12 +5153,15 @@ function draw() {
       }
       if (bItem) {
         var bi2 = myItems();
-        box(220, 290, 284, 40 + bi2.length * 34);
+        // リメイク: もとは 290 から したへ のびて、どうぐが 6しゅるい いじょうだと がめんの そとに はみでていた。4こずつ ページに わける
+        var bp0 = pgStart(isel, PG_BITEM), bpg = bi2.length > PG_BITEM, bth = 40 + (bpg ? PG_BITEM : bi2.length) * 34 + (bpg ? 26 : 0), bty = Math.min(326, 472 - bth);
+        box(220, bty, 284, bth);
         g.fillStyle = "#fff";
-        for (var bj = 0; bj < bi2.length; bj++) {
-          g.fillText((isel == bj ? "▶ " : "　") + bi2[bj][0], 238, 310 + bj * 34);
-          g.fillText(String(bi2[bj][1]), 474, 310 + bj * 34);
+        for (var bj = bp0; bj < Math.min(bi2.length, bp0 + PG_BITEM); bj++) {
+          g.fillText((isel == bj ? "▶ " : "　") + bi2[bj][0], 238, bty + 20 + (bj - bp0) * 34);
+          g.fillText(String(bi2[bj][1]), 474, bty + 20 + (bj - bp0) * 34);
         }
+        pgDraw(238, bty + 20 + PG_BITEM * 34, isel, bi2.length, PG_BITEM);
       }
     }
   }
@@ -4010,9 +5176,9 @@ function draw() {
     var el = (flags & 16) ? ["とうのぬしは たおれた。", "とうは くずれ、まものは ちりぢりに なり、", "まちに へいわが おとずれた。"] : ["とうのぬしは たおれた。", "とうは ひとびとの みはりだいと なり、", "まちに へいわが おとずれた。"];
     for (var ei = 0; ei < 3; ei++) g.fillText(el[ei], 120, 90 + ei * 34);
     g.fillStyle = "#fc0";
-    g.font = "bold 36px monospace";
+    g.font = "bold 36px " + UIFONT;
     g.fillText("キャンバスクエスト", 94, 240);
-    g.font = "18px monospace";
+    g.font = "bold 18px " + UIFONT;
     g.fillStyle = "#fff";
     g.fillText("おしまい", 220, 300);
     g.fillStyle = "#aaa";
